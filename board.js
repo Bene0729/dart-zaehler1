@@ -55,7 +55,7 @@ function sector(r0, r1, a0, a1) {
 const C = { black: '#1b1b19', cream: '#efe2c0', red: '#d7262b', green: '#13924f' };
 
 // SVG-Dartboard; hits: [{x, y, t}] werden als Markierungen gezeichnet
-export function boardSVG({ hits = [], numbers = true, cls = '' } = {}) {
+export function boardSVG({ hits = [], numbers = true, cls = '', hitR = 9 } = {}) {
   let s = `<svg class="${cls}" viewBox="-230 -230 460 460" role="img" aria-label="Dartboard">`;
   s += `<circle r="225.5" fill="#0c0c0b"/>`;
   ORDER.forEach((n, i) => {
@@ -79,7 +79,7 @@ export function boardSVG({ hits = [], numbers = true, cls = '' } = {}) {
   }
   s += `</g>`;
   hits.forEach((h, i) => {
-    s += `<g class="hit"><circle cx="${f(h.x)}" cy="${f(h.y)}" r="9"/><text x="${f(h.x)}" y="${f(h.y)}">${h.t ?? i + 1}</text></g>`;
+    s += `<g class="hit"><circle cx="${f(h.x)}" cy="${f(h.y)}" r="${hitR}"/><text x="${f(h.x)}" y="${f(h.y)}"${hitR !== 9 ? ` style="font-size:${Math.round(hitR * 1.45)}px"` : ''}>${h.t ?? i + 1}</text></g>`;
   });
   return s + `</svg>`;
 }

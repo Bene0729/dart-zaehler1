@@ -1,7 +1,9 @@
 // Dart-Zähler: Oberfläche, Spielablauf und Kamera-Steuerung
-import { boardSVG, label, spoken, R, ORDER } from './board.js';
-import * as G from './game.js';
-import { Detector, CAL_DEFAULT, CAL_NAMES, CAL_BOARD, solveH, mapH } from './vision.js';
+import { boardSVG, label, spoken, R, ORDER } from './board.js?v=2';
+import * as G from './game.js?v=2';
+import { Detector, CAL_DEFAULT, CAL_NAMES, CAL_BOARD, solveH, mapH } from './vision.js?v=2';
+import * as Bot from './bot.js?v=2';
+import * as T from './tour.js?v=2';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -12,16 +14,29 @@ const MAX_PLAYERS = 6;
 const inFrame = (() => { try { return window.top !== window.self; } catch { return true; } })();
 
 // ---- Zustand --------------------------------------------------------------
+const human = n => ({ name: `Spieler ${n}`, bot: 0 });
 const S = {
-  setup: { mode: '501', out: 'double', legs: 1, players: ['Spieler 1', 'Spieler 2'], voice: true },
+  setup: {
+    format: 'game', mode: '501', out: 'double', legs: 1, voice: true, draw: true, botLevel: 3,
+    players: [human(1), human(2)],
+    tPlayers: [human(1), human(2), human(3), human(4)]
+  },
   game: null,
+  tour: null,
   view: 'setup',
   cam: { cal: null, aspect: 0, sens: 6, shadow: true, tipLen: 26 }
 };
 let undo = [];
-const ui = { mod: 1, edit: -1, camMode: 'off', test: false, hits: [], drag: -1, dragOff: null, stream: null, wake: null, status: null };
+const ui = { mod: 1, edit: -1, camMode: 'off', test: false, hits: [], botHits: [], botT: 0, drag: -1, dragOff: null, stream: null, wake: null, status: null };
 
-const snapshot = () => ({ setup: S.setup, game: S.game, view: S.view, cam: S.cam });
+const snapshot = () => ({ setup: S.setup, game: S.game, tour: S.tour, view: S.view, cam: S.cam });
+const isTour = () => S.setup.format === 'tour';
+const plist = () => (isTour() ? S.setup.tPlayers : S.setup.players);
+const pmax = () => (isTour() ? T.MAX_TOUR : MAX_PLAYERS);
+const curBot = g => !!(g && !g.over && g.players[g.cur].bot);
+const BOT_ICON = '<svg class="bi" viewBox="0 0 24 24" aria-label="Computer"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9.5 13v.5M14.5 13v.5M9.5 16.5h5"/></svg>';
+const TROPHY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M10 17h4"/></svg>';
+const pname = (p, i) => p.name.trim() || (p.bot ? 'Computer' : `Spieler ${i + 1}`);
 function save() { try { localStorage.setItem(KEY, JSON.stringify(snapshot())); } catch { /* privat oder voll */ } }
 
 // ---- Hilfen ---------------------------------------------------------------
@@ -44,6 +59,7 @@ function dialog(html, handlers = {}) {
     if (!b) return;
     d.hidden = true;
     handlers[b.dataset.do]?.();
+    scheduleBot();
   };
   box.querySelector('button')?.focus();
 }
@@ -75,12 +91,15 @@ document.addEventListener('visibilitychange', () => {
 // ---- Ansichten --------------------------------------------------------------
 function show(v) {
   if (v === 'game' && !S.game) v = 'setup';
+  if (v === 'tour' && !S.tour) v = 'setup';
   S.view = v;
   $('#setup').hidden = v !== 'setup';
   $('#game').hidden = v !== 'game';
-  $('#homeBtn').hidden = v !== 'game';
+  $('#tour').hidden = v !== 'tour';
+  $('#homeBtn').hidden = v === 'setup';
   $('#undoBtn').hidden = v !== 'game';
-  if (v === 'game') renderGame(); else renderSetup(true);
+  if (v !== 'game') stopBot();
+  if (v === 'game') renderGame(); else if (v === 'tour') renderTour(); else renderSetup(true);
   layoutCam();
   keepAwake(v === 'game' || !!ui.stream);
   save();
@@ -89,11 +108,13 @@ function show(v) {
 
 function updateTitle() {
   const g = S.game;
+  if (S.view === 'tour') { $('#title').textContent = 'Turnier'; return; }
   if (S.view !== 'game' || !g) { $('#title').textContent = 'Dart-Zähler'; return; }
   const mode = g.cfg.mode === 'cricket' ? 'Cricket' : g.cfg.mode;
   const parts = [mode];
-  if (G.isX01(g)) parts.push(G.OUT[g.cfg.out].name);
-  parts.push(`Leg ${g.leg}`);
+  if (g.tour && S.tour) parts.unshift(T.roundName(S.tour, g.tour[0]));
+  else if (G.isX01(g)) parts.push(G.OUT[g.cfg.out].name);
+  if (!(g.tour && g.cfg.legs === 1)) parts.push(`Leg ${g.leg}`);
   $('#title').textContent = parts.join(' · ');
 }
 
@@ -103,35 +124,58 @@ function initSetup() {
   const f = $('#setupForm');
   f.addEventListener('change', e => {
     const t = e.target;
+    if (t.dataset.lvl != null) {
+      const p = plist()[+t.dataset.lvl];
+      if (p) { p.bot = S.setup.botLevel = +t.value; save(); }
+      return;
+    }
     if (t.name === 'mode') S.setup.mode = t.value;
     else if (t.name === 'out') S.setup.out = t.value;
+    else if (t.name === 'format') { S.setup.format = t.value; renderSetup(true); save(); return; }
     else if (t.id === 'voice') S.setup.voice = t.checked;
+    else if (t.id === 'draw') S.setup.draw = t.checked;
     else return;
     renderSetup(); save();
   });
   f.addEventListener('input', e => {
     const t = e.target;
     if (t.dataset.p == null) return;
-    S.setup.players[+t.dataset.p] = t.value;
+    const p = plist()[+t.dataset.p];
+    if (p) p.name = t.value;
     save();
   });
   $('#plist').addEventListener('click', e => {
     const b = e.target.closest('[data-rm]');
     if (!b) return;
-    S.setup.players.splice(+b.dataset.rm, 1);
+    plist().splice(+b.dataset.rm, 1);
     renderSetup(true); save();
   });
-  $('#addPlayer').onclick = () => {
-    if (S.setup.players.length >= MAX_PLAYERS) return;
-    S.setup.players.push(`Spieler ${S.setup.players.length + 1}`);
+  const add = p => {
+    const list = plist();
+    if (list.length >= pmax()) return;
+    list.push(p);
     renderSetup(true); save();
-    const inp = $(`#p${S.setup.players.length - 1}`);
+    const inp = $(`#p${list.length - 1}`);
     inp.focus(); inp.select();
+  };
+  $('#addPlayer').onclick = () => add(human(plist().filter(p => !p.bot).length + 1));
+  $('#addBot').onclick = () => {
+    const n = plist().filter(p => p.bot).length;
+    add({ name: n ? `Computer ${n + 1}` : 'Computer', bot: S.setup.botLevel || 3 });
   };
   $('#legsMinus').onclick = () => { S.setup.legs = Math.max(1, S.setup.legs - 1); renderSetup(); save(); };
   $('#legsPlus').onclick = () => { S.setup.legs = Math.min(11, S.setup.legs + 1); renderSetup(); save(); };
   f.addEventListener('submit', e => {
     e.preventDefault();
+    if (isTour()) {
+      if (S.setup.tPlayers.length < 3) { toast('Für ein Turnier braucht ihr mindestens 3 Teilnehmer'); return; }
+      if (S.tour && S.tour.winner < 0) {
+        dialog(`<h2>Neues Turnier?</h2><p>Das laufende Turnier wird beendet.</p>
+          <div class="btns"><button class="ghost" data-do="no">Abbrechen</button><button class="primary" data-do="yes">Neues Turnier</button></div>`,
+        { yes: startTour });
+      } else startTour();
+      return;
+    }
     if (S.game && !S.game.over) {
       dialog(`<h2>Neues Spiel?</h2><p>Das laufende Spiel wird beendet.</p>
         <div class="btns"><button class="ghost" data-do="no">Abbrechen</button><button class="primary" data-do="yes">Neues Spiel</button></div>`,
@@ -139,26 +183,39 @@ function initSetup() {
     } else startGame();
   });
   $('#resumeBtn').onclick = () => show('game');
+  $('#resumeTourBtn').onclick = () => show('tour');
   $('#camCardBtn').onclick = () => openCamSetup();
   renderSetup(true);
 }
 
 function renderSetup(list) {
-  const s = S.setup;
+  const s = S.setup, ps = plist(), max = pmax(), tour = isTour();
+  for (const r of $$('input[name=format]')) r.checked = r.value === s.format;
   for (const r of $$('input[name=mode]')) r.checked = r.value === s.mode;
   for (const r of $$('input[name=out]')) r.checked = r.value === s.out;
+  $('#formatHint').textContent = tour
+    ? 'K.-o.-Turnier mit bis zu 16 Teilnehmern. Die App lost die Paarungen aus und führt den Turnierbaum.'
+    : 'Bis zu 6 Spieler an einem Board, auch gegen den Computer.';
   $('#outSet').hidden = s.mode === 'cricket';
   $('#outHint').textContent = G.OUT[s.out].hint;
+  $('#legsLegend').textContent = tour ? 'Legs zum Sieg (pro Spiel)' : 'Legs zum Sieg';
   $('#legsOut').textContent = s.legs;
   $('#voice').checked = s.voice;
-  $('#pCount').textContent = `(${s.players.length} von ${MAX_PLAYERS})`;
-  $('#addPlayer').disabled = s.players.length >= MAX_PLAYERS;
+  $('#draw').checked = s.draw;
+  $('#drawRow').hidden = !tour;
+  $('#pLegend').textContent = tour ? 'Teilnehmer' : 'Spieler';
+  $('#pCount').textContent = `(${ps.length} von ${max})`;
+  $('#addPlayer').disabled = $('#addBot').disabled = ps.length >= max;
+  $('#startBtn').textContent = tour ? 'Turnier starten' : 'Spiel starten';
   if (list) {
-    $('#plist').innerHTML = s.players.map((p, i) => `<li><span class="num">${i + 1}</span>
-      <input id="p${i}" data-p="${i}" value="${esc(p)}" maxlength="16" aria-label="Name Spieler ${i + 1}" enterkeyhint="done">
-      ${s.players.length > 1 ? `<button type="button" class="ghost" data-rm="${i}" aria-label="Spieler ${i + 1} entfernen">×</button>` : ''}</li>`).join('');
+    const lv = Bot.LEVELS.slice(1).map((l, k) => [k + 1, `${l.name} · Ø ${l.avg}`]);
+    $('#plist').innerHTML = ps.map((p, i) => `<li class="${p.bot ? 'bot' : ''}"><span class="num">${p.bot ? BOT_ICON : i + 1}</span>
+      <input id="p${i}" data-p="${i}" value="${esc(p.name)}" maxlength="16" aria-label="Name ${p.bot ? 'Computer' : 'Spieler'} ${i + 1}" enterkeyhint="done">
+      ${ps.length > 1 ? `<button type="button" class="ghost" data-rm="${i}" aria-label="${esc(p.name)} entfernen">×</button>` : ''}
+      ${p.bot ? `<select data-lvl="${i}" aria-label="Stärke ${esc(p.name)}">${lv.map(([v, t]) => `<option value="${v}"${v === p.bot ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}</li>`).join('');
   }
-  $('#resumeBtn').hidden = !(S.game && !S.game.over);
+  $('#resumeBtn').hidden = !(S.game && !S.game.over && !(S.game.tour && S.tour));
+  $('#resumeTourBtn').hidden = !(S.tour && S.tour.winner < 0);
   renderCamCard();
   updateTitle();
 }
@@ -173,11 +230,12 @@ function renderCamCard() {
   $('#camCardBtn').textContent = ui.stream ? 'Kamera-Einstellungen' : c.cal ? 'Kamera starten' : 'Kamera einrichten';
 }
 
-function startGame(cfg) {
+function startGame(cfg, tourRef) {
   const s = S.setup;
-  const names = s.players.map((n, i) => n.trim() || `Spieler ${i + 1}`);
-  S.game = G.newGame(cfg || { mode: s.mode, out: s.out, legs: s.legs, players: names });
-  undo = []; ui.edit = -1; ui.mod = 1; ui.hits = [];
+  const ps = s.players.map((p, i) => ({ name: pname(p, i), bot: p.bot }));
+  S.game = G.newGame(cfg || { mode: s.mode, out: s.out, legs: s.legs, players: ps });
+  if (tourRef) S.game.tour = tourRef;
+  undo = []; ui.edit = -1; ui.mod = 1; ui.hits = []; ui.botHits = [];
   $('#dlg').hidden = true;
   show('game');
   say(`Game on! ${S.game.players[S.game.cur].name} beginnt.`, true);
@@ -196,7 +254,7 @@ function initGame() {
   $('#game').addEventListener('click', e => {
     const b = e.target.closest('button');
     const g = S.game;
-    if (!b || !g) return;
+    if (!b || !g || curBot(g)) return;
     if (b.dataset.mod) { const m = +b.dataset.mod; ui.mod = ui.mod === m ? 1 : m; renderKeypad(); return; }
     if (b.dataset.n) { enter({ n: +b.dataset.n, m: ui.mod }); return; }
     if (b.dataset.k) { const k = +b.dataset.k; enter(k === 50 ? { n: 25, m: 2 } : k === 25 ? { n: 25, m: 1 } : { n: 0, m: 1 }); return; }
@@ -216,7 +274,7 @@ function initGame() {
     }
     if (b.dataset.act === 'next') nextTurn(false);
   });
-  $('#homeBtn').onclick = () => show('setup');
+  $('#homeBtn').onclick = () => show(S.view === 'game' && S.game?.tour && S.tour ? 'tour' : 'setup');
   $('#undoBtn').onclick = doUndo;
 }
 
@@ -270,7 +328,7 @@ function nextTurn(auto) {
   const before = JSON.stringify(g), leg = g.leg;
   G.nextTurn(g);
   undo.push(before);
-  ui.edit = -1; ui.mod = 1; ui.hits = [];
+  ui.edit = -1; ui.mod = 1; ui.hits = []; ui.botHits = [];
   save(); renderGame(); drawOverlay();
   if (g.over) { showResult(); return; }
   if (g.leg !== leg) toast(`Leg ${g.leg}: ${g.players[g.cur].name} beginnt`);
@@ -280,8 +338,11 @@ function nextTurn(auto) {
 
 function doUndo() {
   if (!undo.length || !S.game) { toast('Nichts zum Rückgängigmachen'); return; }
+  stopBot();
   S.game = JSON.parse(undo.pop());
-  ui.edit = -1; ui.mod = 1;
+  // Würfe des Computers mit zurücknehmen, bis wieder ein Mensch dran ist
+  while (undo.length && curBot(S.game) && S.game.players.some(p => !p.bot)) S.game = JSON.parse(undo.pop());
+  ui.edit = -1; ui.mod = 1; ui.botHits = [];
   $('#dlg').hidden = true;
   try { window.speechSynthesis?.cancel(); } catch { /* egal */ }
   save(); renderGame();
@@ -315,27 +376,34 @@ function renderGame() {
     return `<button type="button" class="${cls}" data-dart="${i}" aria-label="Dart ${i + 1}${d ? ': ' + label(d) : ''}">${d ? esc(label(d)) : i + 1}${d && d.cam ? '<span class="src" title="Von der Kamera erkannt"></span>' : ''}</button>`;
   }).join('');
   const tot = turnTotal(g);
+  const bot = curBot(g);
   const nextLbl = st === 'won' ? (p.legs + 1 >= g.cfg.legs ? 'Ergebnis anzeigen' : 'Nächstes Leg') : 'Nächster Spieler';
   const legsTxt = g.cfg.legs > 1 ? `Legs ${p.legs}` : x01 ? `Ø ${fmtAvg(p, g)}` : `MPR ${fmtAvg(p, g)}`;
+  const botBoard = bot ? `<div class="bot-board" aria-hidden="true">${boardSVG({ numbers: false, hitR: 22, hits: ui.botHits.map((h, k) => {
+    const r = Math.hypot(h.x, h.y), f = r > 215 ? 215 / r : 1;
+    return { x: h.x * f, y: h.y * f, t: k + 1 };
+  }) })}</div>` : '';
   const a = $('#active');
-  a.className = 'active ' + (st === 'won' ? 'won' : st === 'bust' ? 'bust' : '');
+  a.className = 'active ' + (st === 'won' ? 'won' : st === 'bust' ? 'bust' : '') + (bot ? ' isbot' : '');
   a.innerHTML = `<div class="act-top"><span class="act-name">${esc(p.name)}</span><span class="act-legs">${legsTxt}</span></div>
+    ${bot ? `<div class="bot-tag">${BOT_ICON} Computer · ${esc(Bot.LEVELS[p.bot]?.name || '')}${st === 'open' ? ' · wirft …' : ''}</div>` : ''}
+    ${botBoard}
     <div class="act-score">${x01 ? p.score : p.points}</div>
     <div class="act-msg">${msg}</div>
     <div class="darts">${dartsHtml}<span class="sum" aria-label="Summe">${x01 ? tot : tot + ' M'}</span></div>
-    ${st !== 'open' ? `<button type="button" class="primary next-big" data-act="next">${nextLbl}</button>` : ''}`;
+    ${st !== 'open' && !bot ? `<button type="button" class="primary next-big" data-act="next">${nextLbl}</button>` : ''}`;
 
   // Alle Spieler
   if (x01) {
     $('#board2').innerHTML = `<ul class="players">${g.players.map((q, i) => {
       const last = g.log.find(l => l.p === i && l.leg === g.leg);
       return `<li class="${i === g.cur ? 'cur' : ''}"><span class="dot"></span>
-        <div><div class="nm">${esc(q.name)}${legDots(q, g)}</div>
+        <div><div class="nm">${esc(q.name)}${q.bot ? BOT_ICON : ''}${legDots(q, g)}</div>
         <div class="st">Ø ${fmtAvg(q, g)} · ${q.st.darts} Darts${last ? ` · zuletzt ${last.status === 'bust' ? 'Bust' : last.total}` : ''}</div></div>
         <span class="sc">${q.score}</span></li>`;
     }).join('')}</ul>`;
   } else {
-    const head = `<tr><th scope="col"></th>${g.players.map((q, i) => `<th scope="col" class="${i === g.cur ? 'cur' : ''}">${esc(q.name)}<small>${q.points}</small></th>`).join('')}</tr>`;
+    const head = `<tr><th scope="col"></th>${g.players.map((q, i) => `<th scope="col" class="${i === g.cur ? 'cur' : ''}">${q.bot ? BOT_ICON : ''}${esc(q.name)}<small>${q.points}</small></th>`).join('')}</tr>`;
     const rows = G.CRICKET.map(n => {
       const dead = g.players.every(q => q.marks[n] >= 3);
       return `<tr class="${dead ? 'dead' : ''}"><td class="lbl">${n === 25 ? 'Bull' : n}</td>${g.players.map((q, i) => `<td class="${i === g.cur ? 'cur' : ''}">${MARK[Math.min(3, q.marks[n])]}</td>`).join('')}</tr>`;
@@ -353,6 +421,30 @@ function renderGame() {
 
   renderKeypad();
   $('#undoBtn').disabled = !undo.length;
+  scheduleBot();
+}
+
+// ---- Computer-Gegner --------------------------------------------------------
+function stopBot() { clearTimeout(ui.botT); ui.botT = 0; }
+
+function scheduleBot() {
+  stopBot();
+  const g = S.game;
+  if (S.view !== 'game' || !curBot(g) || !$('#dlg').hidden) return;
+  const st = g.turn.status;
+  const wait = st === 'open' ? (g.turn.darts.length ? 1000 : 1400) : st === 'won' ? 2600 : 1800;
+  ui.botT = setTimeout(botStep, wait);
+}
+
+function botStep() {
+  ui.botT = 0;
+  const g = S.game;
+  if (S.view !== 'game' || !curBot(g)) return;
+  if (g.turn.status !== 'open') { nextTurn(false); return; }
+  if (!g.turn.darts.length) ui.botHits = [];
+  const r = Bot.throwDart(g);
+  ui.botHits.push({ x: r.x, y: r.y });
+  act(() => G.addDart(g, { n: r.d.n, m: r.d.m }));
 }
 
 function fmtAvg(p, g) {
@@ -365,8 +457,10 @@ function renderKeypad() {
   k.classList.toggle('d2', ui.mod === 2);
   k.classList.toggle('t3', ui.mod === 3);
   for (const b of $$('[data-mod]')) b.setAttribute('aria-pressed', String(+b.dataset.mod === ui.mod));
-  const open = S.game && !S.game.over && (S.game.turn.status === 'open' || ui.edit >= 0);
-  for (const b of $$('#nums button, .mods [data-k]')) b.disabled = !open;
+  const bot = curBot(S.game);
+  const open = S.game && !S.game.over && !bot && (S.game.turn.status === 'open' || ui.edit >= 0);
+  for (const b of $$('#nums button, .mods button')) b.disabled = !open;
+  for (const b of $$('.acts button')) b.disabled = bot;
 }
 
 function showResult() {
@@ -376,6 +470,14 @@ function showResult() {
     : '<tr><th>Spieler</th><th>Legs</th><th>MPR</th><th>Darts</th><th>Beste</th><th>Punkte</th></tr>';
   const rows = g.players.map(p => `<tr><td>${esc(p.name)}</td><td>${p.legs}</td><td>${fmtAvg(p, g)}</td><td>${p.st.darts}</td><td>${p.st.best}${x01 ? '' : ' M'}</td><td>${x01 ? (p.st.finish || '–') : p.points}</td></tr>`).join('');
   say(`Game shot! ${w.name} gewinnt das Spiel.`);
+  if (g.tour && S.tour) {
+    dialog(`<h2>${esc(w.name)} gewinnt!</h2>
+      <p class="fine">${esc(T.roundName(S.tour, g.tour[0]))} · ${g.players[0].legs}:${g.players[1].legs} Legs</p>
+      <div class="scroll"><table class="stats">${head}${rows}</table></div>
+      <div class="btns"><button class="ghost" data-do="undo">Letzten Wurf zurück</button><button class="primary" data-do="tour">Zum Turnierbaum</button></div>`,
+    { tour: recordTourResult, undo: doUndo });
+    return;
+  }
   dialog(`<h2>${esc(w.name)} gewinnt!</h2>
     <p class="fine">${g.cfg.mode === 'cricket' ? 'Cricket' : g.cfg.mode + ' · ' + G.OUT[g.cfg.out].name} · ${g.leg} ${g.leg === 1 ? 'Leg' : 'Legs'} gespielt</p>
     <div class="scroll"><table class="stats">${head}${rows}</table></div>
@@ -384,12 +486,107 @@ function showResult() {
   {
     new: () => show('setup'),
     again: () => {
-      const names = g.players.map(p => p.name);
-      names.push(names.shift());
-      startGame({ ...g.cfg, players: names });
+      const ps = g.players.map(p => ({ name: p.name, bot: p.bot || 0 }));
+      ps.push(ps.shift());
+      startGame({ ...g.cfg, players: ps });
     },
     undo: doUndo
   });
+}
+
+// ---- Turnier ----------------------------------------------------------------
+function startTour() {
+  const s = S.setup;
+  const ps = s.tPlayers.map((p, i) => ({ name: pname(p, i), bot: p.bot }));
+  S.tour = T.createTour(ps, { mode: s.mode, out: s.out, legs: s.legs }, s.draw);
+  if (S.game?.tour) { S.game = null; undo = []; }
+  show('tour');
+  say('Die Paarungen stehen. Viel Erfolg!', true);
+}
+
+function recordTourResult() {
+  const g = S.game, t = S.tour;
+  if (!g || !g.tour || !t) { show('setup'); return; }
+  const [r, i] = g.tour, m = t.rounds[r]?.[i];
+  if (m && m.w == null && g.winner >= 0) T.finish(t, r, i, g.winner === 0 ? 'a' : 'b', g.players[0].legs, g.players[1].legs);
+  S.game = null; undo = [];
+  show('tour');
+  if (t.winner >= 0) say(`${t.players[t.winner].name} gewinnt das Turnier!`, true);
+}
+
+function playMatch(r, i) {
+  const t = S.tour, m = t?.rounds[r]?.[i], g = S.game;
+  if (!m) return;
+  if (g?.tour && g.tour[0] === r && g.tour[1] === i) { show('game'); if (g.over) showResult(); return; }
+  if (m.w != null) {
+    if (!m.bye) toast(`${t.players[m.a].name} ${m.la}:${m.lb} ${t.players[m.b].name}`);
+    return;
+  }
+  if (!T.ready(m)) { toast('Die Gegner für dieses Spiel stehen noch nicht fest'); return; }
+  const pa = t.players[m.a], pb = t.players[m.b], cfg = { ...t.cfg, players: [pa, pb] };
+  if (pa.bot && pb.bot) {
+    const sim = Bot.autoPlay(G.newGame(cfg));
+    T.finish(t, r, i, sim.winner === 0 ? 'a' : 'b', sim.players[0].legs, sim.players[1].legs);
+    save(); renderTour();
+    if (t.winner >= 0) say(`${t.players[t.winner].name} gewinnt das Turnier!`, true);
+    else toast(`${sim.players[sim.winner].name} gewinnt ${sim.players[0].legs}:${sim.players[1].legs}`);
+    return;
+  }
+  const go = () => startGame(cfg, [r, i]);
+  if (g && !g.over) {
+    dialog(`<h2>Spiel starten?</h2><p>Das laufende Spiel wird beendet.</p>
+      <div class="btns"><button class="ghost" data-do="no">Abbrechen</button><button class="primary" data-do="yes">Starten</button></div>`, { yes: go });
+  } else go();
+}
+
+function initTour() {
+  $('#tour').addEventListener('click', e => {
+    const b = e.target.closest('[data-m]');
+    if (b) { const [r, i] = b.dataset.m.split(',').map(Number); playMatch(r, i); return; }
+    const a = e.target.closest('[data-tour]');
+    if (!a) return;
+    if (a.dataset.tour === 'new') { S.setup.format = 'tour'; show('setup'); }
+    if (a.dataset.tour === 'end') {
+      dialog(`<h2>Turnier beenden?</h2><p>Der Turnierbaum und alle Ergebnisse werden gelöscht.</p>
+        <div class="btns"><button class="ghost" data-do="no">Abbrechen</button><button class="primary" data-do="yes">Beenden</button></div>`,
+      { yes: () => { S.tour = null; if (S.game?.tour) { S.game = null; undo = []; } show('setup'); } });
+    }
+  });
+}
+
+function renderTour() {
+  const t = S.tour;
+  if (!t) return;
+  updateTitle();
+  const g = S.game, live = g?.tour ? g.tour : null;
+  const next = live || T.readyMatches(t)[0];
+  const who = x => (x == null ? '<span class="tbd">offen</span>' : x < 0 ? '<span class="tbd">Freilos</span>'
+    : `${esc(t.players[x].name)}${t.players[x].bot ? BOT_ICON : ''}`);
+  const legsTxt = t.cfg.legs === 1 ? '1 Leg' : `First to ${t.cfg.legs} Legs`;
+  const info = `${t.cfg.mode === 'cricket' ? 'Cricket' : `${t.cfg.mode} · ${G.OUT[t.cfg.out].name}`} · ${legsTxt} · ${t.players.length} Teilnehmer`;
+  let head;
+  if (t.winner >= 0) {
+    head = `<div class="champ">${TROPHY}<div><small>Turniersieger</small><b>${esc(t.players[t.winner].name)}</b></div></div>
+      <button type="button" class="primary big" data-tour="new">Neues Turnier</button>`;
+  } else if (next) {
+    const [r, i] = next, m = t.rounds[r][i], bots = t.players[m.a].bot && t.players[m.b].bot;
+    const btn = live ? (g.over ? 'Ergebnis eintragen' : 'Spiel fortsetzen') : bots ? 'Ergebnis simulieren' : 'Spiel starten';
+    head = `<div class="next-match"><small>${live ? 'Läuft gerade' : 'Nächstes Spiel'} · ${esc(T.roundName(t, r))}</small>
+      <div class="vs"><span>${who(m.a)}</span><i>gegen</i><span>${who(m.b)}</span></div>
+      <button type="button" class="primary big" data-m="${r},${i}">${btn}</button></div>`;
+  } else head = '';
+  const cols = t.rounds.map((ms, r) => `<div class="round"><h3>${esc(T.roundName(t, r))}</h3><div class="slots">${ms.map((m, i) => {
+    const done = m.w != null, isNext = next && next[0] === r && next[1] === i;
+    const cls = ['match', done ? 'done' : T.ready(m) ? 'ready' : 'wait', isNext ? 'next' : '', m.bye ? 'bye' : ''].join(' ');
+    const row = (x, l) => `<span class="pl ${done ? (m.w === x ? 'win' : 'lose') : ''}"><span class="nm">${who(x)}</span>${done && !m.bye ? `<b>${l}</b>` : ''}</span>`;
+    return `<div class="slot ${i % 2 ? 'dn' : 'up'}"><button type="button" class="${cls}" data-m="${r},${i}" ${m.bye ? 'tabindex="-1"' : ''}>${row(m.a, m.la)}${row(m.b, m.lb)}</button></div>`;
+  }).join('')}</div></div>`).join('');
+  $('#tourHead').innerHTML = `${head}<p class="fine tour-info">${esc(info)}</p>`;
+  const br = $('#bracket');
+  br.innerHTML = cols;
+  br.style.setProperty('--rows', t.rounds[0].length);
+  const focus = t.winner >= 0 ? t.rounds.length - 1 : next ? next[0] : 0;
+  br.scrollLeft = Math.max(0, (br.children[focus]?.offsetLeft || 0) - br.children[0].offsetLeft - (focus ? 48 : 0));
 }
 
 // ---- Kamera ---------------------------------------------------------------
@@ -569,6 +766,7 @@ function onDart(h) {
   if (ui.camMode === 'full' && ui.test) { say(spoken(h.s), true); return; }
   const g = S.game;
   if (!g || S.view !== 'game' || g.over) return;
+  if (curBot(g)) { toast('Der Computer ist dran'); return; }
   if (g.turn.status !== 'open') { toast('Aufnahme ist voll – bitte Darts ziehen'); return; }
   say(spoken(h.s));
   ui.edit = -1;
@@ -580,7 +778,7 @@ function onBig() {
   drawOverlay();
   if (ui.camMode === 'full' && ui.test) { $('#hitOut').textContent = ''; return; }
   const g = S.game;
-  if (!g || S.view !== 'game' || g.over) return;
+  if (!g || S.view !== 'game' || g.over || curBot(g)) return;
   if (g.turn.status === 'open' && !g.turn.darts.length) return;
   nextTurn(true);
 }
@@ -702,14 +900,21 @@ function boot(data) {
   let d = data && data.setup ? data : null;
   if (!d) { try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { d = null; } }
   if (d) {
+    const def = { players: S.setup.players, tPlayers: S.setup.tPlayers };
     Object.assign(S.setup, d.setup || {});
-    if (!Array.isArray(S.setup.players) || !S.setup.players.length) S.setup.players = ['Spieler 1', 'Spieler 2'];
-    S.setup.players = S.setup.players.slice(0, MAX_PLAYERS);
+    const toP = (p, i) => (typeof p === 'string' ? { name: p, bot: 0 }
+      : { name: String(p?.name ?? `Spieler ${i + 1}`), bot: clamp(Math.round(+p?.bot || 0), 0, Bot.MAX_LEVEL) });
+    for (const [k, max] of [['players', MAX_PLAYERS], ['tPlayers', T.MAX_TOUR]]) {
+      const l = S.setup[k];
+      S.setup[k] = Array.isArray(l) && l.length ? l.slice(0, max).map(toP) : def[k];
+    }
+    S.setup.format = S.setup.format === 'tour' ? 'tour' : 'game';
     S.game = valid(d.game) ? d.game : null;
-    S.view = S.game && d.view === 'game' ? 'game' : 'setup';
+    S.tour = T.valid(d.tour) ? d.tour : null;
+    S.view = S.game && d.view === 'game' ? 'game' : S.tour && d.view === 'tour' ? 'tour' : 'setup';
     Object.assign(S.cam, d.cam || {});
   }
-  initSetup(); initGame(); initCam();
+  initSetup(); initGame(); initTour(); initCam();
   show(S.view);
   if (S.game && S.game.over && S.view === 'game') showResult();
 }

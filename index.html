@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dart-Zähler</title>
-<meta name="claude:search" content="Ein Dart-Punktezähler fürs Smartphone: Die Handykamera schaut auf das Steeldart-Board, erkennt jeden Dart und rechnet die Punkte selbst aus. Bis zu sechs Spieler spielen 501, 301 oder Cricket mit Double, Single oder Master Out, mit Checkout-Vorschlägen, Ansage und großer Anzeige auf dunklem Grund in den Farben eines Dartboards. Auch als Dart-Scorer, Dartcounter oder Darts-App bekannt.">
+<meta name="claude:search" content="Ein Dart-Punktezähler fürs Smartphone: Die Handykamera schaut auf das Steeldart-Board, erkennt jeden Dart und rechnet die Punkte selbst aus. Bis zu sechs Spieler spielen 501, 301 oder Cricket mit Double, Single oder Master Out, gegen Freunde oder einen Computer-Gegner in fünf Stärken, oder im K.-o.-Turnier mit Turnierbaum für bis zu 16 Teilnehmer, mit Checkout-Vorschlägen, Ansage und großer Anzeige auf dunklem Grund in den Farben eines Dartboards. Auch als Dart-Scorer, Dartcounter oder Darts-App bekannt.">
 <meta name="theme-color" content="#0e0f0d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 
@@ -83,13 +83,25 @@
     <div class="hero">
       <div class="hero-txt">
         <h1>Dart-Zähler</h1>
-        <p>Die Kamera sieht, wo deine Darts stecken, und rechnet mit. Bis zu sechs Spieler, 501, 301 und Cricket.</p>
-        <button class="primary" id="resumeBtn" hidden>Laufendes Spiel fortsetzen</button>
+        <p>Die Kamera sieht, wo deine Darts stecken, und rechnet mit. 501, 301 und Cricket, mit Freunden, gegen den Computer oder im Turnier.</p>
+        <div class="resume">
+          <button class="primary" id="resumeBtn" hidden>Laufendes Spiel fortsetzen</button>
+          <button class="primary" id="resumeTourBtn" hidden>Turnier fortsetzen</button>
+        </div>
       </div>
       <div class="hero-board" id="heroBoard"></div>
     </div>
 
     <form id="setupForm" class="setup" autocomplete="off">
+      <fieldset>
+        <legend>Format</legend>
+        <div class="seg" id="formatSeg">
+          <label><input type="radio" name="format" value="game"><span>Einzelspiel</span></label>
+          <label><input type="radio" name="format" value="tour"><span>Turnier</span></label>
+        </div>
+        <p class="fine" id="formatHint"></p>
+      </fieldset>
+
       <fieldset>
         <legend>Spiel</legend>
         <div class="seg" id="modeSeg">
@@ -110,7 +122,7 @@
       </fieldset>
 
       <fieldset>
-        <legend>Legs zum Sieg</legend>
+        <legend id="legsLegend">Legs zum Sieg</legend>
         <div class="stepper">
           <button type="button" class="ghost" id="legsMinus" aria-label="Weniger Legs">−</button>
           <output id="legsOut">1</output>
@@ -119,9 +131,13 @@
       </fieldset>
 
       <fieldset>
-        <legend>Spieler <span class="count" id="pCount"></span></legend>
+        <legend><span id="pLegend">Spieler</span> <span class="count" id="pCount"></span></legend>
         <ol class="plist" id="plist"></ol>
-        <button type="button" class="ghost wide" id="addPlayer">Spieler hinzufügen</button>
+        <div class="add-row">
+          <button type="button" class="ghost" id="addPlayer">Spieler hinzufügen</button>
+          <button type="button" class="ghost" id="addBot">Computer hinzufügen</button>
+        </div>
+        <label class="switch" id="drawRow"><input type="checkbox" id="draw"><span>Paarungen auslosen<small class="fine">Aus: Reihenfolge der Liste ist die Setzliste</small></span></label>
       </fieldset>
 
       <fieldset>
@@ -137,8 +153,15 @@
         <button type="button" class="ghost" id="camCardBtn">Kamera einrichten</button>
       </div>
 
-      <button type="submit" class="primary big">Spiel starten</button>
+      <button type="submit" class="primary big" id="startBtn">Spiel starten</button>
     </form>
+  </section>
+
+  <!-- Turnier -->
+  <section id="tour" class="screen" hidden>
+    <div class="tour-head" id="tourHead"></div>
+    <div class="bracket" id="bracket"></div>
+    <button type="button" class="ghost tour-end" data-tour="end">Turnier beenden</button>
   </section>
 
   <!-- Spiel -->
@@ -175,6 +198,6 @@
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=2"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 // Spielregeln: X01 (501/301) mit Double/Single/Master Out und Cricket.
-import { value, label } from './board.js';
+import { value, label } from './board.js?v=2';
 
 export const CRICKET = [20, 19, 18, 17, 16, 15, 25];
 
@@ -18,13 +18,17 @@ export function finishOk(d, rule) {
   return d.m === 2;
 }
 
-// cfg: {mode: '501'|'301'|'cricket', out, legs, players: [Namen]}
+// Spieler: Name oder {name, bot}; bot = 0 für Menschen, sonst Stärke des Computers
+export const asPlayer = p => (typeof p === 'string' ? { name: p, bot: 0 } : { name: p.name, bot: p.bot || 0 });
+
+// cfg: {mode: '501'|'301'|'cricket', out, legs, players: [Spieler]}
 export function newGame(cfg) {
+  const ps = cfg.players.map(asPlayer);
   const g = {
-    cfg: { ...cfg, players: [...cfg.players] },
+    cfg: { ...cfg, players: ps.map(p => ({ ...p })) },
     leg: 1, starter: 0, cur: 0, over: false, winner: -1, log: [],
-    players: cfg.players.map(name => ({
-      name, legs: 0,
+    players: ps.map(({ name, bot }) => ({
+      name, bot, legs: 0,
       st: { darts: 0, pts: 0, marks: 0, best: 0, turns: 0, finish: 0 }
     }))
   };

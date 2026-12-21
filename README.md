@@ -5,6 +5,8 @@ Web-App fürs iPhone, die Steeldart-Punkte per Handykamera erkennt und mitzählt
 - 501 und 301 mit Double Out, Single Out oder Master Out (pro Spiel wählbar)
 - Cricket (15–20 und Bull)
 - 1 bis 6 Spieler, Legs („First to …“), Checkout-Vorschläge, Durchschnitt, Verlauf
+- **Computer-Gegner** zum Üben in fünf Stärken (Anfänger Ø 27 bis Profi Ø 93), auch mehrere Computer
+- **Turnier** im K.-o.-System mit Turnierbaum für 3 bis 16 Teilnehmer: Auslosung, Freilose, Spiele direkt aus dem Baum starten
 - Kamera-Erkennung: Dart wird nach jedem Wurf erkannt, Darts ziehen wechselt automatisch zum nächsten Spieler
 - Tastatur zum Korrigieren (Dart antippen, neuen Wert eingeben) und Rückgängig
 - Ansage per Sprachausgabe, Bildschirm bleibt an, Spielstand bleibt nach Neuladen erhalten
@@ -12,7 +14,8 @@ Web-App fürs iPhone, die Steeldart-Punkte per Handykamera erkennt und mitzählt
 ## Auf das iPhone bringen
 
 Die Kamera funktioniert in Safari nur, wenn die App über eine **https-Adresse** geöffnet wird.
-Der Ordner enthält alles, was dafür nötig ist (`index.html`, `style.css`, `js/`, Icons, Manifest).
+Der Ordner enthält alles, was dafür nötig ist (`index.html`, `style.css`, die `.js`-Dateien, Icons, Manifest).
+Alle Dateien liegen direkt im Hauptordner, es gibt keine Unterordner.
 Kostenlos geht das zum Beispiel so:
 
 **GitHub Pages**
@@ -25,6 +28,23 @@ Kostenlos geht das zum Beispiel so:
 2. Diesen Ordner in das Fenster ziehen, die angezeigte Adresse auf dem iPhone öffnen.
 
 Danach in Safari: **Teilen › Zum Home-Bildschirm**. Die App startet dann wie eine normale App im Vollbild.
+
+## Gegen den Computer spielen
+
+Beim Einrichten auf **Computer hinzufügen** tippen und die Stärke wählen. Der Computer zielt wie ein
+echter Spieler (T20, Checkout-Weg, beim Cricket die passende Zahl) und streut je nach Stärke. Seine
+Würfe erscheinen auf einer kleinen Scheibe. „Rückgängig“ springt zurück zu deinem letzten Zug.
+
+## Turnier
+
+1. Oben **Turnier** wählen, Spielmodus und Legs einstellen, Teilnehmer eintragen (auch Computer).
+2. **Paarungen auslosen** an: zufällige Auslosung. Aus: die Reihenfolge der Liste ist die Setzliste,
+   die ersten bekommen bei ungerader Teilnehmerzahl die Freilose.
+3. **Turnier starten**. Der Turnierbaum zeigt alle Paarungen; das nächste Spiel ist rot markiert.
+   Ein Spiel antippen startet es. Spiele Computer gegen Computer werden sofort simuliert.
+4. Nach dem Spiel geht es mit **Zum Turnierbaum** zurück, der Sieger rückt eine Runde weiter.
+
+Das Turnier bleibt gespeichert, auch wenn die App zwischendurch geschlossen wird.
 
 ## Kamera einrichten
 
@@ -70,7 +90,9 @@ notfalls ein Tipp zum Korrigieren gehören dazu.
 ## Dateien
 
 - `index.html`, `style.css`: Oberfläche
-- `js/app.js`: Bedienung, Spielablauf, Kamera-Steuerung
-- `js/game.js`: Spielregeln (X01, Cricket), Checkout-Vorschläge
-- `js/vision.js`: Kamera-Erkennung
-- `js/board.js`: Board-Geometrie, Wertung, Board-Grafik
+- `app.js`: Bedienung, Spielablauf, Kamera-Steuerung
+- `game.js`: Spielregeln (X01, Cricket), Checkout-Vorschläge
+- `bot.js`: Computer-Gegner
+- `tour.js`: Turnierbaum
+- `vision.js`: Kamera-Erkennung
+- `board.js`: Board-Geometrie, Wertung, Board-Grafik
