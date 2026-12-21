@@ -1,10 +1,12 @@
 // Spielbildschirm: Anzeige je Spielmodus, Tastatur, Computer-Gegner, Rückgängig und Ergebnis
-import { $, $$, esc, fmt, S, ui, app, save, saveHistory, toast, dialog, say, keepAwake, ICON, profile } from './core.js?v=3';
-import { boardSVG, label, spoken } from './board.js?v=3';
-import * as G from './game.js?v=3';
-import * as Bot from './bot.js?v=3';
-import * as T from './tour.js?v=3';
-import { record, trainBest } from './stats.js?v=3';
+import { $, $$, esc, fmt, S, ui, app, save, saveHistory, toast, dialog, hush, ICON, profile } from './core.js?v=4';
+import { boardSVG, label } from './board.js?v=4';
+import * as G from './game.js?v=4';
+import * as Bot from './bot.js?v=4';
+import * as T from './tour.js?v=4';
+import { record, trainBest } from './stats.js?v=4';
+import * as C from './caller.js?v=4';
+import { sound, banner, confetti, shake, countTo, restart } from './fx.js?v=4';
 
 const MARK = [
   '',
@@ -25,11 +27,10 @@ function sideColor(g, i) {
 export function startGame(cfg, extra = {}) {
   S.game = G.newGame(cfg);
   if (extra.tour) S.game.tour = extra.tour;
-  ui.undo = []; ui.edit = -1; ui.mod = 1; ui.hits = []; ui.botHits = [];
+  ui.undo = []; ui.edit = -1; ui.mod = 1; ui.hits = []; ui.botHits = []; ui.enter = performance.now() + 500;
   $('#dlg').hidden = true;
   app.show('game');
-  const g = S.game;
-  say(G.MODES[g.cfg.mode].train ? `${G.modeName(g.cfg.mode)}. Los geht's!` : `Game on! ${G.thrower(g).name} beginnt.`, true);
+  C.callStart(S.game);
 }
 
 export function initGame() {
@@ -69,6 +70,7 @@ function enter(d) {
   if (ui.edit >= 0 && ui.edit < g.turn.darts.length) {
     const i = ui.edit;
     ui.edit = -1;
+    ui.pop = i;
     act(() => G.setDart(g, i, d));
     return;
   }
@@ -76,46 +78,55 @@ function enter(d) {
   if (!act(() => G.addDart(g, d))) toast('Aufnahme ist voll – „Weiter“ tippen oder Darts ziehen');
 }
 
-// Führt eine Änderung am Spiel aus, mit Rückgängig-Punkt und Ansage
-function act(fn) {
-  const g = S.game, before = JSON.stringify(g), prev = g.turn.status;
+// Großer Wert des aktiven Spielers als Zahl (für das Hochzählen)
+function bigNum(g) { const v = bigValue(g, g.players[g.cur]); return typeof v === 'number' ? v : NaN; }
+
+// Führt eine Änderung am Spiel aus, mit Rückgängig-Punkt, Ansage, Ton und Effekt.
+// src: key (getippt), cam (Kamera) oder bot (Computer)
+function act(fn, src = 'key') {
+  const g = S.game, before = JSON.stringify(g), prev = g.turn.status, nd = g.turn.darts.length, cur = g.cur, pb = bigNum(g);
   const was = g.players.map(p => [p.killer, p.out]);
   if (fn() === false) { renderGame(); return false; }
   ui.undo.push(before);
   if (ui.undo.length > 150) ui.undo.shift();
+  const added = g.turn.darts.length > nd ? g.turn.darts[g.turn.darts.length - 1] : null;
+  if (added) ui.pop = g.turn.darts.length - 1;
   save(); renderGame();
+  if (g.cur === cur) countTo($('#active .act-score'), pb, bigNum(g));
+  if (added) {
+    sound.hit(added);
+    if (src !== 'key') C.callDart(added);
+  }
   if (g.cfg.mode === 'killer') {
     g.players.forEach((p, i) => {
-      if (p.out && !was[i][1]) say(`${p.name} ist raus!`);
-      else if (p.killer && !was[i][0]) say('Killer!');
+      if (p.out && !was[i][1]) C.callKiller(p, 'out');
+      else if (p.killer && !was[i][0]) { C.callKiller(p, 'killer'); banner('KILLER', 'red', p.name); }
     });
   }
-  if (g.turn.status !== prev) announceStatus();
+  if (g.turn.status !== prev) { C.callStatus(g); statusFx(g); }
   return true;
 }
 
-function announceStatus() {
-  const g = S.game, t = g.turn, tot = G.turnTotal(g), m = g.cfg.mode;
+// Ton und Bild zum Ende einer Aufnahme
+function statusFx(g) {
+  const t = g.turn, tot = G.turnTotal(g), m = g.cfg.mode, later = f => setTimeout(f, 140);
+  if (t.status === 'bust') { shake($('#active')); later(() => sound.bust()); return; }
   if (t.status === 'done') {
-    if (G.isX01(g)) say(tot === 180 ? 'Hundertachtzig!' : String(tot));
-    else if (G.isCricket(g)) say(`${tot} Marks`);
-    else if (m === 'shanghai') say(`${tot} Punkte`);
-  } else if (t.status === 'bust') say('Überworfen');
-  else if (t.status === 'won') {
-    const w = g.players[t.wi >= 0 ? t.wi : g.cur];
-    if (m === 'co') say('Checkout!');
-    else if (m === 'atc') say('Geschafft!');
-    else if (t.sh) say(`Shanghai! ${w.name} gewinnt.`);
-    else { const lv = G.winLevel(g); say(`Game shot! ${w.name} gewinnt ${lv === 'match' ? 'das Spiel' : lv === 'set' ? 'das Set' : 'das Leg'}.`); }
+    if (G.isX01(g) && m !== 'co') {
+      if (tot === 180) { banner('180', 'gold'); later(() => sound.big()); confetti(false); }
+      else if (tot >= 100) { restart($('#active .sum'), 'pulse'); later(() => sound.ton()); }
+    } else if (G.isCricket(g) && tot >= 9) { banner('9 MARKS', 'gold'); later(() => sound.big()); }
+    return;
   }
-}
-
-function announceNext(roundBefore) {
-  const g = S.game, th = G.thrower(g), p = g.players[g.cur], m = g.cfg.mode;
-  if (m === 'co') { say(`Checkout ${p.score}`); return; }
-  if (m === 'shanghai' && g.round !== roundBefore) { say(`Runde ${g.round}. ${th.name}`); return; }
-  if (G.isX01(g)) say(p.score <= 170 && G.checkout(p.score, 3, g.cfg.out) ? `${th.name}, du brauchst ${p.score}.` : `${th.name}, ${p.score}.`);
-  else if (g.players.length > 1) say(th.name);
+  if (t.status !== 'won') return;
+  const w = g.players[t.wi >= 0 ? t.wi : g.cur];
+  if (m === 'co') { restart($('#active .sum'), 'pulse'); later(() => sound.leg()); return; }
+  if (m === 'atc') { banner('GESCHAFFT', 'green'); later(() => sound.win()); confetti(false); return; }
+  if (t.sh) { banner('SHANGHAI!', 'gold', w.name); later(() => sound.win()); confetti(true); return; }
+  const lv = G.winLevel(g);
+  const what = lv === 'match' ? `${w.name} gewinnt das Spiel` : lv === 'set' ? `Set für ${w.name}` : `Leg für ${w.name}`;
+  banner('GAME SHOT', 'green', G.isX01(g) && tot >= 100 ? `${tot} Finish · ${what}` : what);
+  if (lv === 'match') { later(() => sound.win()); confetti(true); } else { later(() => sound.leg()); if (lv === 'set') confetti(false); }
 }
 
 function nextTurn(auto) {
@@ -124,7 +135,7 @@ function nextTurn(auto) {
   const before = JSON.stringify(g), leg = g.leg, set = g.set, round = g.round;
   G.nextTurn(g);
   ui.undo.push(before);
-  ui.edit = -1; ui.mod = 1; ui.hits = []; ui.botHits = [];
+  ui.edit = -1; ui.mod = 1; ui.hits = []; ui.botHits = []; ui.enter = performance.now() + 500;
   save(); renderGame(); app.drawOverlay?.();
   if (g.over) { showResult(); return; }
   const who = G.thrower(g).name;
@@ -132,7 +143,7 @@ function nextTurn(auto) {
   else if (g.leg !== leg) toast(`Leg ${g.leg}: ${who} beginnt`);
   else if (g.cfg.mode === 'shanghai' && g.round !== round) toast(g.round > G.SHANGHAI_ROUNDS ? `Gleichstand – Verlängerung, Runde ${g.round}` : `Runde ${g.round}: nur die ${g.round} zählt`);
   else if (auto && g.players.length > 1) toast(`Weiter: ${who}`, 'Rückgängig', doUndo);
-  announceNext(round);
+  C.callNext(g, { round, leg, set });
 }
 
 function doUndo() {
@@ -143,7 +154,7 @@ function doUndo() {
   while (ui.undo.length && G.curBot(S.game) && S.game.players.some(p => p.members.some(m => !m.bot))) S.game = JSON.parse(ui.undo.pop());
   ui.edit = -1; ui.mod = 1; ui.botHits = [];
   $('#dlg').hidden = true;
-  try { window.speechSynthesis?.cancel(); } catch { /* egal */ }
+  hush();
   save(); renderGame();
 }
 
@@ -231,9 +242,10 @@ export function renderGame() {
   const t = g.turn, p = g.players[g.cur], th = G.thrower(g), st = t.status, bot = G.curBot(g);
   const dartsHtml = [0, 1, 2].map(i => {
     const d = t.darts[i], off = d && i >= t.used;
-    const cls = ['dart', d ? '' : 'empty', ui.edit === i ? 'edit' : '', off ? 'void' : ''].join(' ');
+    const cls = ['dart', d ? '' : 'empty', ui.edit === i ? 'edit' : '', off ? 'void' : '', d && ui.pop === i ? 'pop' : ''].join(' ');
     return `<button type="button" class="${cls}" data-dart="${i}" aria-label="Dart ${i + 1}${d ? ': ' + label(d) : ''}">${d ? esc(label(d)) : i + 1}${d && d.cam ? '<span class="src" title="Von der Kamera erkannt"></span>' : ''}</button>`;
   }).join('');
+  ui.pop = -1;
   const tot = G.turnTotal(g);
   const sum = G.isCricket(g) ? `${tot} M` : g.cfg.mode === 'killer' ? (tot ? `−${tot}` : '') : g.cfg.mode === 'atc' ? `+${tot}` : tot;
   const botBoard = bot ? `<div class="bot-board" aria-hidden="true">${boardSVG({ numbers: false, hitR: 22, hits: ui.botHits.map((h, k) => {
@@ -242,7 +254,7 @@ export function renderGame() {
   }) })}</div>` : '';
   const team = p.members.length > 1;
   const a = $('#active');
-  a.className = 'active ' + (st === 'won' ? 'won' : st === 'bust' ? 'bust' : '') + (bot ? ' isbot' : '');
+  a.className = 'active ' + (st === 'won' ? 'won' : st === 'bust' ? 'bust' : '') + (bot ? ' isbot' : '') + (performance.now() < (ui.enter || 0) ? ' enter' : '');
   a.style.setProperty('--pc', sideColor(g, g.cur));
   a.innerHTML = `<div class="act-top"><span class="act-name">${esc(th.name)}</span><span class="act-info">${infoTxt(g, p)}</span></div>
     ${team ? `<div class="act-sub">Team ${esc(p.name)}</div>` : ''}
@@ -355,7 +367,7 @@ function botStep() {
   if (!g.turn.darts.length) ui.botHits = [];
   const r = Bot.throwDart(g);
   ui.botHits.push({ x: r.x, y: r.y });
-  act(() => G.addDart(g, { n: r.d.n, m: r.d.m }));
+  act(() => G.addDart(g, { n: r.d.n, m: r.d.m }), 'bot');
 }
 
 // ---- Kamera ----------------------------------------------------------------
@@ -364,9 +376,8 @@ function onCamDart(h) {
   if (!g || S.view !== 'game' || g.over) return;
   if (G.curBot(g)) { toast('Der Computer ist dran'); return; }
   if (g.turn.status !== 'open') { toast('Aufnahme ist voll – bitte Darts ziehen'); return; }
-  say(spoken(h.s));
   ui.edit = -1;
-  act(() => G.addDart(g, { n: h.s.n, m: h.s.m, cam: 1 }));
+  act(() => G.addDart(g, { n: h.s.n, m: h.s.m, cam: 1 }), 'cam');
 }
 
 function onCamBig() {
@@ -381,10 +392,11 @@ function finishGame() {
   if (record(S, S.game)) saveHistory();
 }
 
-export function showResult() {
+// quiet: beim Neuladen ohne Ansage und Effekte
+export function showResult(quiet = false) {
   const g = S.game, M = G.MODES[g.cfg.mode];
   stopBot();
-  if (M.train) { trainResult(g); return; }
+  if (M.train) { trainResult(g, quiet); return; }
   const w = g.players[g.winner], m = g.cfg.mode, x01 = G.isX01(g), cri = G.isCricket(g);
   const sets = g.cfg.sets > 1;
   const cols = x01 ? ['Ø', 'Darts', '180', 'Finish', 'Check']
@@ -400,7 +412,6 @@ export function showResult() {
   const head = `<tr><th>Spieler</th>${legCol ? `<th>${sets ? 'Sets' : 'Legs'}</th>` : ''}${cols.map(c => `<th>${c}</th>`).join('')}</tr>`;
   const rows = g.players.map((q, i) => `<tr class="${i === g.winner ? 'win' : ''}"><td>${esc(q.name)}</td>${legCol ? `<td>${sets ? q.sets : q.legs}</td>` : ''}${cell(q).map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('');
   const sub = `${G.modeName(m)}${x01 ? ' · ' + G.OUT[g.cfg.out].name : ''}${g.tour && S.tour ? ' · ' + T.matchName(S.tour, g.tour) : ''}`;
-  say(`Game shot! ${w.name} gewinnt das Spiel.`);
   const btns = g.tour && S.tour
     ? `<div class="btns"><button class="ghost" data-do="undo">Letzten Wurf zurück</button><button class="primary" data-do="tour">Zum Turnier</button></div>`
     : `<div class="btns"><button class="ghost" data-do="home">Startmenü</button><button class="primary" data-do="again">Revanche</button></div>
@@ -415,7 +426,7 @@ export function showResult() {
   });
 }
 
-function trainResult(g) {
+function trainResult(g, quiet) {
   const p = g.players[0].members[0], m = g.cfg.mode;
   const best = p.pid ? trainBest(S, p.pid, m) : null;
   let big, txt, rec;
@@ -426,7 +437,10 @@ function trainResult(g) {
     big = `${g.co.hits} von ${G.CO_ROUNDS}`; txt = 'Checkouts geschafft';
     rec = best == null || g.co.hits > best;
   }
-  say(rec && best != null ? 'Neuer Bestwert!' : 'Training beendet');
+  if (!quiet) {
+    C.callTrain(rec && best != null);
+    if (rec && best != null) { confetti(true); sound.win(); }
+  }
   dialog(`<div class="res-head">${ICON.target}<div><h2>${esc(big)}</h2><p class="fine">${esc(txt)} · ${esc(p.name)}</p></div></div>
     <p class="train-best">${best == null ? 'Dein erster Wert in diesem Training.' : rec ? `Neuer Bestwert! Bisher: ${best}` : `Bestwert: ${best}${m === 'atc' ? ' Darts' : ''}`}</p>
     <div class="btns"><button class="ghost" data-do="home">Startmenü</button><button class="primary" data-do="again">Nochmal</button></div>

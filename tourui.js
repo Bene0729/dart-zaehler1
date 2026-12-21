@@ -1,8 +1,10 @@
 // Turnier-Ansicht: nächstes Spiel, Gruppen und Tabelle, Turnierbaum, Siegerpodest
-import { $, esc, S, ui, app, save, toast, say, ask, ICON, profile } from './core.js?v=3';
-import * as G from './game.js?v=3';
-import * as Bot from './bot.js?v=3';
-import * as T from './tour.js?v=3';
+import { $, esc, S, ui, app, save, toast, ask, ICON, profile } from './core.js?v=4';
+import { callDraw, callChampion } from './caller.js?v=4';
+import { sound, confetti } from './fx.js?v=4';
+import * as G from './game.js?v=4';
+import * as Bot from './bot.js?v=4';
+import * as T from './tour.js?v=4';
 
 export function initTour() {
   $('#tour').addEventListener('click', e => {
@@ -29,7 +31,7 @@ export function startTour(players, cfg, opt) {
   if (S.game?.tour) { S.game = null; ui.undo = []; }
   ui.tourTab = null;
   app.show('tour');
-  say('Die Auslosung steht. Viel Erfolg!', true);
+  callDraw();
 }
 
 const score = (g, i) => (g.cfg.sets > 1 ? g.players[i].sets : g.players[i].legs);
@@ -47,7 +49,8 @@ export function recordTourResult() {
 function announceDone(t) {
   if (t.done) {
     const pod = T.podium(t);
-    say(`${t.players[pod[0][0]].name} gewinnt das Turnier!`, true);
+    callChampion(t.players[pod[0][0]].name);
+    confetti(true); sound.win();
   } else if (t.phase === 'ko' && t.type === 'groups' && ui.tourTab === 'groups') {
     ui.tourTab = 'ko'; renderTour();
     toast('Gruppenphase beendet – weiter mit der K.-o.-Runde');

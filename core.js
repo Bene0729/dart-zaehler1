@@ -8,12 +8,14 @@ export const fmt = (v, d = 1) => (v == null || !isFinite(v) ? '–' : v.toFixed(
 export const KEY = 'dartzaehler.v1';
 export const HKEY = 'dartzaehler.hist';
 export const MAX_PLAYERS = 6;
+export const APP_VERSION = '4';
 
 export const S = {
   setup: {
     kind: 'game', mode: '501', out: 'double', legs: 1, sets: 1, teams: false,
     lineup: [], tLineup: [], tFormat: 'ko', third: true, draw: true,
-    me: null, botLevel: 3, botFirst: 'me', train: 'atc', voice: true, last: null
+    me: null, botLevel: 3, botFirst: 'me', train: 'atc', voice: true, last: null,
+    audio: { lang: 'de', voice: '', rate: 1, pitch: 1, darts: true, rest: true, way: false, sounds: true, fx: true }
   },
   profiles: [],
   history: [],
@@ -27,13 +29,13 @@ export const S = {
 // Flüchtiger Zustand der Oberfläche
 export const ui = {
   mod: 1, edit: -1, camMode: 'off', hits: [], botHits: [], botT: 0, drag: -1, dragOff: null,
-  stream: null, wake: null, status: null, step: 0, tourTab: null, undo: []
+  stream: null, wake: null, status: null, step: 0, tourTab: null, undo: [], pop: -1, enter: 0, update: false
 };
 
 // Funktionen der einzelnen Ansichten, damit sie sich gegenseitig aufrufen können
 export const app = {};
 
-export const snapshot = () => ({ v: 3, setup: S.setup, profiles: S.profiles, game: S.game, tour: S.tour, view: S.view, statsPid: S.statsPid, cam: S.cam });
+export const snapshot = () => ({ v: 4, setup: S.setup, profiles: S.profiles, game: S.game, tour: S.tour, view: S.view, statsPid: S.statsPid, cam: S.cam });
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(snapshot())); } catch { /* privat oder voll */ } }
 export function saveHistory() { try { localStorage.setItem(HKEY, JSON.stringify(S.history)); } catch { /* voll */ } }
 
@@ -88,17 +90,67 @@ export function askName(title, value, btn, onOk) {
   i.focus(); i.select();
 }
 
-export function say(text, interrupt) {
-  if (!S.setup.voice || !('speechSynthesis' in window)) return;
+// ---- Sprachausgabe -----------------------------------------------------------
+// Stimmen laden manche Browser erst später (voiceschanged)
+const hasSpeech = typeof window !== 'undefined' && 'speechSynthesis' in window;
+let voices = [];
+const voiceSubs = new Set();
+function loadVoices() {
+  try { voices = speechSynthesis.getVoices() || []; } catch { voices = []; }
+  voiceSubs.forEach(f => f());
+}
+if (hasSpeech) {
+  loadVoices();
+  try { speechSynthesis.addEventListener('voiceschanged', loadVoices); } catch { speechSynthesis.onvoiceschanged = loadVoices; }
+}
+export const speechOk = () => hasSpeech;
+export const onVoices = f => voiceSubs.add(f);
+
+// Spaßstimmen von Apple und Co., die für Ansagen nicht taugen
+const NOVELTY = /^(albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|rocko|shelley|grandma|grandpa|eddy|flo|reed|sandy|junior|ralph|kathy|fred)\b/i;
+const vLang = v => String(v.lang || '').replace('_', '-').toLowerCase();
+export const voiceId = v => v.voiceURI || v.name;
+
+function voiceScore(v, lang) {
+  const n = v.name || '', l = vLang(v);
+  let sc = 0;
+  if (/premium/i.test(n)) sc += 4;
+  if (/enhanced|erweitert|verbessert|natural|neural|online/i.test(n)) sc += 3;
+  if (lang === 'en') { if (l === 'en-gb') sc += 2; else if (l === 'en-ie' || l === 'en-au') sc += 1; if (/^(daniel|arthur|oliver)\b/i.test(n)) sc += 1; }
+  if (lang === 'de' && l === 'de-de') sc += 1;
+  if (v.localService) sc += 0.5;
+  return sc;
+}
+
+// Brauchbare Stimmen einer Sprache, beste zuerst
+export function voicesFor(lang) {
+  return voices.filter(v => vLang(v).startsWith(lang) && !NOVELTY.test(v.name || ''))
+    .map(v => [v, voiceScore(v, lang)]).sort((a, b) => b[1] - a[1] || a[0].name.localeCompare(b[0].name)).map(x => x[0]);
+}
+
+export function pickVoice(lang) {
+  const id = S.setup.audio.voice;
+  const own = id && voices.find(v => voiceId(v) === id && vLang(v).startsWith(lang));
+  return own || voicesFor(lang)[0] || null;
+}
+
+// o: { rate, pitch } als Faktor für besondere Momente, force: auch bei ausgeschalteter Ansage (Probe)
+export function say(text, interrupt, o = {}) {
+  if (!text || !hasSpeech || (!S.setup.voice && !o.force)) return;
   try {
+    const a = S.setup.audio, lang = a.lang === 'en' ? 'en' : 'de';
     if (interrupt) speechSynthesis.cancel();
+    if (speechSynthesis.paused) speechSynthesis.resume();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'de-DE'; u.rate = 1.05;
-    const v = speechSynthesis.getVoices().find(x => x.lang && x.lang.startsWith('de'));
+    const v = pickVoice(lang);
+    u.lang = v ? v.lang : lang === 'en' ? 'en-GB' : 'de-DE';
     if (v) u.voice = v;
+    u.rate = clamp(1.05 * (+a.rate || 1) * (o.rate || 1), 0.5, 2);
+    u.pitch = clamp((+a.pitch || 1) * (o.pitch || 1), 0.1, 2);
     speechSynthesis.speak(u);
   } catch { /* keine Sprachausgabe */ }
 }
+export function hush() { try { if (hasSpeech) speechSynthesis.cancel(); } catch { /* egal */ } }
 
 export async function keepAwake(on) {
   try {

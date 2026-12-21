@@ -1,5 +1,5 @@
 // Spielerprofile, Spielverlauf, Auswertung pro Spieler und Datensicherung
-import { MODES } from './game.js?v=3';
+import { MODES } from './game.js?v=4';
 
 export const COLORS = ['#c8261f', '#1d9c57', '#2f7fd8', '#e2b33c', '#9b59d0', '#e0712c', '#18a5a7', '#d6488f'];
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);

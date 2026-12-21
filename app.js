@@ -1,14 +1,15 @@
 // Dart-Zähler: Navigation, Startmenü, Spiel einrichten und Start der App
-import { $, $$, esc, clamp, S, ui, app, save, saveHistory, toast, ask, askName, keepAwake, ICON, profile, snapshot, KEY, HKEY, MAX_PLAYERS } from './core.js?v=3';
-import { boardSVG } from './board.js?v=3';
-import * as G from './game.js?v=3';
-import * as Bot from './bot.js?v=3';
-import * as T from './tour.js?v=3';
-import { newProfile, initials, trainBest, record } from './stats.js?v=3';
-import { initCam, camOn, camReady } from './cam.js?v=3';
-import { initGame } from './play.js?v=3';
-import { initTour } from './tourui.js?v=3';
-import { initStats, renderStats, initSettings, renderSettings } from './statsui.js?v=3';
+import { $, $$, esc, clamp, S, ui, app, save, saveHistory, toast, ask, askName, keepAwake, ICON, profile, snapshot, KEY, HKEY, MAX_PLAYERS, APP_VERSION } from './core.js?v=4';
+import { unlock } from './fx.js?v=4';
+import { boardSVG } from './board.js?v=4';
+import * as G from './game.js?v=4';
+import * as Bot from './bot.js?v=4';
+import * as T from './tour.js?v=4';
+import { newProfile, initials, trainBest, record } from './stats.js?v=4';
+import { initCam, camOn, camReady } from './cam.js?v=4';
+import { initGame } from './play.js?v=4';
+import { initTour } from './tourui.js?v=4';
+import { initStats, renderStats, initSettings, renderSettings } from './statsui.js?v=4';
 
 const VIEWS = ['home', 'setup', 'game', 'tour', 'stats', 'settings'];
 const TABS = ['home', 'stats', 'settings'];
@@ -113,7 +114,8 @@ function initHome() {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.kind) openSetup(b.dataset.kind);
-    else if (b.dataset.go === 'game') { show('game'); if (S.game?.over) app.showResult(); }
+    else if (b.dataset.go === 'game') { show('game'); if (S.game?.over) app.showResult(true); }
+    else if (b.dataset.go === 'reload') location.reload();
     else if (b.dataset.go === 'tour') show('tour');
     else if (b.dataset.go === 'last') launch(S.setup.last);
     else if (b.dataset.go === 'drop') {
@@ -147,6 +149,10 @@ function renderHome() {
       : m ? `Als Nächstes: ${esc(t.players[m.a].name)} gegen ${esc(t.players[m.b].name)}` : '';
     cards.push(`<div class="rcard"><div class="rc-txt"><small>${t.done ? 'Turnier beendet' : 'Turnier läuft'}</small><b>${esc(T.FORMATS[t.type].name)} · ${esc(G.modeName(t.cfg.mode))}</b><span>${line}</span></div>
       <div class="rc-btns"><button type="button" class="primary" data-go="tour">Öffnen</button></div></div>`);
+  }
+  if (ui.update) {
+    cards.unshift(`<div class="rcard upd"><div class="rc-txt"><small>Update</small><b>Neue Version verfügbar</b><span>Alle Daten bleiben erhalten.</span></div>
+      <div class="rc-btns"><button type="button" class="primary" data-go="reload">Neu laden</button></div></div>`);
   }
   const l = S.setup.last;
   if (l && !(g && !g.over)) {
@@ -380,6 +386,12 @@ function migrate(d) {
   for (const k of ['mode', 'out', 'tFormat', 'botFirst', 'train']) if (typeof ds[k] === 'string') s[k] = ds[k];
   for (const k of ['legs', 'sets', 'botLevel']) if (Number.isFinite(+ds[k]) && ds[k] != null) s[k] = Math.round(+ds[k]);
   for (const k of ['teams', 'third', 'draw', 'voice']) if (typeof ds[k] === 'boolean') s[k] = ds[k];
+  const da = ds.audio && typeof ds.audio === 'object' ? ds.audio : {}, a = s.audio;
+  if (da.lang === 'de' || da.lang === 'en') a.lang = da.lang;
+  if (typeof da.voice === 'string') a.voice = da.voice.slice(0, 300);
+  if (Number.isFinite(+da.rate) && da.rate != null) a.rate = clamp(+da.rate, 0.7, 1.4);
+  if (Number.isFinite(+da.pitch) && da.pitch != null) a.pitch = clamp(+da.pitch, 0.7, 1.3);
+  for (const k of ['darts', 'rest', 'way', 'sounds', 'fx']) if (typeof da[k] === 'boolean') a[k] = da[k];
   s.legs = clamp(s.legs, 1, MAX_LEGS); s.sets = clamp(s.sets, 1, MAX_SETS); s.botLevel = clamp(s.botLevel, 1, Bot.MAX_LEVEL);
   if (!G.MODES[s.mode] || G.MODES[s.mode].train) s.mode = '501';
   if (!G.OUT[s.out]) s.out = 'double';
@@ -389,7 +401,7 @@ function migrate(d) {
   if (KIND_TITLE[ds.kind]) s.kind = ds.kind;
   if (Array.isArray(d.profiles)) S.profiles = d.profiles.filter(p => p && p.id && p.name);
 
-  if (d.v === 3) {
+  if (d.v >= 3) {
     s.lineup = Array.isArray(ds.lineup) ? ds.lineup : [];
     s.tLineup = Array.isArray(ds.tLineup) ? ds.tLineup : [];
     s.me = ds.me || null;
@@ -414,7 +426,7 @@ function migrate(d) {
   if (d.cam && typeof d.cam === 'object') Object.assign(S.cam, d.cam);
   S.statsPid = d.statsPid || null;
   S.view = VIEWS.includes(d.view) ? d.view : 'home';
-  if (S.view === 'setup' && d.v !== 3) S.view = 'home';
+  if (S.view === 'setup' && !(d.v >= 3)) S.view = 'home';
   cleanRefs();
 }
 
@@ -431,8 +443,38 @@ function boot(data) {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') keepAwake(S.view === 'game' || camOn());
   });
+  // Audio und Sprache brauchen auf dem iPhone eine erste Berührung
+  document.addEventListener('pointerdown', unlock, { capture: true, passive: true });
   show(S.view);
-  if (S.view === 'game' && S.game?.over) app.showResult();
+  if (S.view === 'game' && S.game?.over) app.showResult(true);
+  initOffline();
+}
+
+// ---- Offline-Modus -----------------------------------------------------------
+// Der Service Worker legt alle Dateien auf dem Handy ab. Gibt es eine neue Version,
+// erscheint ein Hinweis zum Neuladen; das laufende Spiel bleibt gespeichert.
+function initOffline() {
+  const sw = navigator.serviceWorker;
+  if (!sw || location.protocol === 'file:' || window.claude?.hot) return;
+  const had = !!sw.controller;
+  sw.addEventListener('message', e => {
+    const m = e.data;
+    if (!m || m.type !== 'sw-activated') return;
+    if (had && m.version !== APP_VERSION) {
+      ui.update = true;
+      toast('Neue Version verfügbar', 'Neu laden', () => location.reload());
+      if (S.view === 'home') renderHome();
+    }
+    if (S.view === 'settings') renderSettings();
+  });
+  sw.register('sw.js').then(reg => {
+    let last = Date.now();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 60000) return;
+      last = Date.now();
+      reg.update().catch(() => { /* offline */ });
+    });
+  }).catch(() => { /* nicht verfügbar */ });
 }
 
 window.claude?.hot?.snapshot?.(() => snapshot());

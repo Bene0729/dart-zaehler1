@@ -13,7 +13,10 @@ Web-App fürs iPhone, die Steeldart-Punkte per Handykamera erkennt und mitzählt
 - **Datensicherung** als Datei, zum Aufbewahren oder für ein anderes Handy
 - Kamera-Erkennung mit Einrichtungs-Assistent in vier Schritten
 - Spielbildschirm ohne Scrollen: Anzeige oben, Tastatur unten. Dart antippen zum Korrigieren, Rückgängig oben rechts
-- Ansage per Sprachausgabe, Bildschirm bleibt an, alles bleibt nach Neuladen erhalten
+- **Ansage wie im Fernsehen** auf Deutsch oder Englisch, Stimme, Tempo und Tonhöhe wählbar
+- **Töne und Animationen**: Einschlag bei jedem Dart, Fanfare und Schriftzug bei 180, Bust und Game Shot, Konfetti beim Sieg
+- **Offline-Modus**: Nach dem ersten Öffnen läuft die App auch ohne Internet. Neue Versionen kündigt sie selbst an.
+- Bildschirm bleibt an, alles bleibt nach Neuladen erhalten
 
 ## Auf das iPhone bringen
 
@@ -51,6 +54,29 @@ Danach tippst du beim Einrichten nur noch auf die Namen. Die Pfeile ändern die 
   Triple der Rundenzahl in einer Aufnahme heißt Shanghai und gewinnt sofort.
 - *Teams*: Genau 4 Spieler, die ersten zwei gegen die letzten zwei, abwechselnd am Board.
 - *Sets*: Bei „Sets zum Sieg“ größer als 1 gewinnt ein Set, wer zuerst die eingestellten Legs holt.
+
+## Ansage und Effekte
+
+Unter **Einstellungen › Ansage und Effekte**:
+
+- **Sprache**: Deutsch oder Englisch im Stil der TV-Caller („One hundred and eighty!“, „Game shot, and the leg!“).
+- **Stimme**: „Automatisch“ nimmt die beste installierte Stimme. Schönere Stimmen gibt es kostenlos auf dem iPhone
+  unter *Einstellungen › Bedienungshilfen › Gesprochene Inhalte › Stimmen* (zum Beispiel „Anna (Premium)“,
+  für Englisch „Daniel“). Danach die App einmal neu öffnen.
+- **Tempo und Tonhöhe** mit „Probe hören“.
+- **Jeden Dart ansagen** (bei Kamera und Computer), **Restpunkte ansagen**, **Checkout-Weg ansagen**
+  („du brauchst 32 – Doppel 16“).
+- **Töne** und **Animationen** lassen sich getrennt ausschalten. Ist das iPhone auf lautlos, bleiben die Töne stumm.
+  Ist auf dem Gerät „Bewegung reduzieren“ eingestellt, gibt es keine Konfetti und keine bewegten Zahlen.
+
+## Offline
+
+Beim ersten Öffnen legt die App alle Dateien auf dem Handy ab (Service Worker). Danach startet sie auch
+im Keller ohne Netz. Gibt es eine neue Version, erscheint „Neue Version verfügbar“; ein Tipp auf
+„Neu laden“ holt sie, laufende Spiele und alle Daten bleiben erhalten.
+
+Für Entwickler: Bei jeder neuen Version in `sw.js` die `VERSION` erhöhen und überall `?v=…` anpassen
+(in `index.html` und in allen `import`-Zeilen) sowie `APP_VERSION` in `core.js`.
 
 ## Turnier
 
@@ -122,7 +148,10 @@ notfalls ein Tipp zum Korrigieren gehören dazu.
 
 - `index.html`, `style.css`: Oberfläche
 - `app.js`: Start der App, Navigation, Startmenü, Spiel einrichten
-- `core.js`: gemeinsamer Zustand, Speichern, Dialoge, Symbole
+- `core.js`: gemeinsamer Zustand, Speichern, Dialoge, Symbole, Sprachausgabe und Stimmenwahl
+- `caller.js`: Ansagetexte auf Deutsch und Englisch
+- `fx.js`: Töne (Web Audio) und Effekte (Schriftzüge, Konfetti)
+- `sw.js`: Offline-Modus (Service Worker)
 - `play.js`: Spielbildschirm, Tastatur, Computer-Züge, Ergebnis
 - `tourui.js`: Turnier-Ansicht (Turnierbaum, Gruppen, Tabelle)
 - `statsui.js`: Statistik-Ansicht und Einstellungen

@@ -1,8 +1,10 @@
 // Statistik pro Spieler (mit Verlaufsgrafik) und Einstellungen mit Datensicherung
-import { $, esc, fmt, S, app, save, saveHistory, toast, ask, askName, say, ICON, profile } from './core.js?v=3';
-import * as G from './game.js?v=3';
-import { profileStats, initials, newProfile, backup, restoreBackup } from './stats.js?v=3';
-import { camText, camOn } from './cam.js?v=3';
+import { $, esc, fmt, S, ui, app, save, saveHistory, toast, ask, askName, ICON, profile, APP_VERSION, speechOk, voicesFor, pickVoice, voiceId, onVoices, hush } from './core.js?v=4';
+import { sample, callVoiceOn } from './caller.js?v=4';
+import { sound, banner, confetti, unlock } from './fx.js?v=4';
+import * as G from './game.js?v=4';
+import { profileStats, initials, newProfile, backup, restoreBackup } from './stats.js?v=4';
+import { camText, camOn } from './cam.js?v=4';
 
 const LINE = '#3fb377';      // auf der Kartenfläche geprüfte Linienfarbe
 const SURFACE = '#191b18';
@@ -128,10 +130,20 @@ function drawChart(box, data) {
 // ---- Einstellungen -------------------------------------------------------------
 export function initSettings() {
   const el = $('#settings');
+  // Regler live anzeigen, gespeichert wird bei change
+  el.addEventListener('input', e => {
+    const t = e.target, k = t.dataset.aset;
+    if (k === 'rate' || k === 'pitch') { S.setup.audio[k] = +t.value; $(`#${k}Out`).textContent = pct(+t.value); }
+  });
+  onVoices(() => { if (S.view === 'settings' && !el.contains(document.activeElement)) renderSettings(); });
   el.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset;
+    if (d.alang) { S.setup.audio.lang = d.alang; S.setup.audio.voice = ''; save(); renderSettings(); sample(); return; }
+    if (d.s === 'test') { unlock(); sample(); return; }
+    if (d.s === 'fxtest') { unlock(); banner('180', 'gold'); sound.big(); confetti(false); return; }
+    if (d.s === 'reload') { location.reload(); return; }
     if (d.s === 'cam') app.camAction();
     else if (d.s === 'camoff') app.stopCam();
     else if (d.s === 'newp') newPlayer(() => renderSettings());
@@ -157,7 +169,15 @@ export function initSettings() {
   });
   el.addEventListener('change', e => {
     const t = e.target;
-    if (t.dataset.set === 'voice') { S.setup.voice = t.checked; save(); if (t.checked) say('Ansage ist an', true); }
+    if (t.dataset.set === 'voice') { S.setup.voice = t.checked; save(); renderSettings(); if (t.checked) callVoiceOn(); else hush(); }
+    const k = t.dataset.aset, a = S.setup.audio;
+    if (k === 'voice') { a.voice = t.value; save(); sample(); }
+    else if (k === 'rate' || k === 'pitch') { a[k] = +t.value; save(); sample(); }
+    else if (k) {
+      a[k] = t.checked; save();
+      if (k === 'sounds' && t.checked) { unlock(); sound.leg(); }
+      if (k === 'fx') renderSettings();
+    }
     if (t.id === 'restoreFile' && t.files[0]) {
       const f = t.files[0];
       t.value = '';
@@ -189,6 +209,45 @@ async function doBackup() {
   toast('Sicherung gespeichert');
 }
 
+const REGION = { gb: 'UK', us: 'US', au: 'AU', ie: 'IE', in: 'IN', za: 'ZA', nz: 'NZ', ca: 'CA', de: 'DE', at: 'AT', ch: 'CH', lu: 'LU', be: 'BE', li: 'LI' };
+const pct = v => `${Math.round(v * 100)} %`;
+const sw = (key, on, title, sub) => `<label class="switch"><input type="checkbox" data-aset="${key}" ${on ? 'checked' : ''}><span>${title}<small class="fine">${sub}</small></span></label>`;
+
+function offlineText() {
+  if (!('serviceWorker' in navigator) || location.protocol === 'file:') return 'Offline-Modus wird von diesem Browser nicht unterstützt.';
+  return navigator.serviceWorker.controller ? '✓ Offline bereit: Die App läuft auch ohne Internet.' : 'Offline-Modus wird eingerichtet …';
+}
+
+function audioCard() {
+  const a = S.setup.audio, on = S.setup.voice, lang = a.lang === 'en' ? 'en' : 'de';
+  const vs = voicesFor(lang), cur = pickVoice(lang);
+  const own = a.voice && vs.some(v => voiceId(v) === a.voice);
+  const opts = vs.map(v => {
+    const r = String(v.lang || '').replace('_', '-').split('-')[1] || '';
+    return `<option value="${esc(voiceId(v))}" ${own && voiceId(v) === a.voice ? 'selected' : ''}>${esc(v.name)}${r ? ` · ${esc(REGION[r.toLowerCase()] || r.toUpperCase())}` : ''}</option>`;
+  }).join('');
+  const voiceSel = !speechOk() ? '<p class="fine">Dieser Browser kann leider nicht vorlesen.</p>'
+    : `<label class="field"><span>Stimme</span><select data-aset="voice"><option value="" ${own ? '' : 'selected'}>Automatisch${cur && !own ? `: ${esc(cur.name)}` : ''}</option>${opts}</select></label>`;
+  return `<section class="card audio"><h3>Ansage und Effekte</h3>
+    <label class="switch"><input type="checkbox" data-set="voice" ${on ? 'checked' : ''}><span>Ansage<small class="fine">Liest Punkte, Restwerte und Gewinner vor</small></span></label>
+    <div class="aud${on ? '' : ' off'}">
+      <p class="lbl">Sprache</p>
+      <div class="seg" role="group" aria-label="Sprache der Ansage"><button type="button" data-alang="de" aria-pressed="${lang === 'de'}">Deutsch</button><button type="button" data-alang="en" aria-pressed="${lang === 'en'}">Englisch (TV-Stil)</button></div>
+      ${voiceSel}
+      <label class="range"><span>Tempo</span><output id="rateOut">${pct(a.rate)}</output><input type="range" min="0.7" max="1.4" step="0.05" value="${a.rate}" data-aset="rate"></label>
+      <label class="range"><span>Tonhöhe</span><output id="pitchOut">${pct(a.pitch)}</output><input type="range" min="0.7" max="1.3" step="0.05" value="${a.pitch}" data-aset="pitch"></label>
+      <button type="button" class="ghost wide" data-s="test">Probe hören</button>
+      ${sw('darts', a.darts, 'Jeden Dart ansagen', 'Bei Kamera und Computer, z. B. „Triple 20“')}
+      ${sw('rest', a.rest, 'Restpunkte ansagen', 'Vor jeder Aufnahme, z. B. „Anna, noch 301“')}
+      ${sw('way', a.way, 'Checkout-Weg ansagen', 'Z. B. „du brauchst 32 – Doppel 16“')}
+    </div>
+    ${sw('sounds', a.sounds, 'Töne', 'Treffer, 180, Bust und Sieg')}
+    ${sw('fx', a.fx, 'Animationen', 'Schriftzüge und Konfetti bei 180 und Sieg')}
+    <button type="button" class="ghost wide" data-s="fxtest">Effekte testen</button>
+    <p class="fine audio-tip">Tipp: Schönere Stimmen gibt es kostenlos auf dem iPhone unter Einstellungen › Bedienungshilfen › Gesprochene Inhalte › Stimmen (z. B. „Anna (Premium)“ oder für Englisch „Daniel“). Danach die App neu öffnen. Ist das iPhone auf lautlos gestellt, bleiben die Töne stumm.</p>
+  </section>`;
+}
+
 export function renderSettings() {
   if (S.view !== 'settings') return;
   const plist = S.profiles.map(p => {
@@ -198,8 +257,7 @@ export function renderSettings() {
       <button type="button" class="icon sm" data-del="${p.id}" aria-label="${esc(p.name)} löschen">${ICON.trash}</button></li>`;
   }).join('');
   $('#settings').innerHTML = `
-    <section class="card"><h3>Allgemein</h3>
-      <label class="switch"><input type="checkbox" data-set="voice" ${S.setup.voice ? 'checked' : ''}><span>Ansage<small class="fine">Liest Punkte, Restwerte und Gewinner vor</small></span></label></section>
+    ${audioCard()}
     <section class="card"><h3>Kamera</h3><p class="fine">${esc(camText())}</p>
       <div class="btn-row"><button type="button" class="ghost" data-s="cam">${app.camBtnText()}</button>${camOn() ? '<button type="button" class="ghost" data-s="camoff">Ausschalten</button>' : ''}</div></section>
     <section class="card"><div class="card-head"><h3>Spieler <span class="count">${S.profiles.length}</span></h3><button type="button" class="ghost small" data-s="newp">${ICON.plus}Neu</button></div>
@@ -209,5 +267,7 @@ export function renderSettings() {
       <div class="btn-row"><button type="button" class="ghost" data-s="backup">Sicherung speichern</button><button type="button" class="ghost" data-s="restore">Sicherung laden</button></div>
       <input type="file" id="restoreFile" accept="application/json,.json" hidden>
       <button type="button" class="ghost wide danger" data-s="clear" ${S.history.length ? '' : 'disabled'}>Statistik löschen (${S.history.length} Spiele)</button></section>
-    <section class="card about"><h3>Über</h3><p class="fine">Dart-Zähler, Version 3. Läuft komplett im Browser, kostenlos und ohne Anmeldung. Das Kamerabild wird nur auf dem Handy ausgewertet und nirgends hochgeladen.</p></section>`;
+    <section class="card about"><h3>Über</h3><p class="fine">Dart-Zähler, Version ${APP_VERSION}. Läuft komplett im Browser, kostenlos und ohne Anmeldung. Das Kamerabild wird nur auf dem Handy ausgewertet und nirgends hochgeladen.</p>
+      <p class="fine offline-state">${offlineText()}</p>
+      ${ui.update ? '<button type="button" class="primary wide" data-s="reload">Neue Version laden</button>' : ''}</section>`;
 }

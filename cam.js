@@ -1,7 +1,7 @@
 // Kamera: Bild, Einrichtungs-Assistent, Kalibrierpunkte, Lupe und Weitergabe erkannter Darts
-import { $, esc, clamp, S, ui, app, save, dialog, say, keepAwake, toast } from './core.js?v=3';
-import { label, spoken, R, ORDER } from './board.js?v=3';
-import { Detector, CAL_DEFAULT, CAL_NAMES, CAL_BOARD, solveH, mapH } from './vision.js?v=3';
+import { $, esc, clamp, S, ui, app, save, dialog, say, keepAwake, toast } from './core.js?v=4';
+import { label, spoken, R, ORDER } from './board.js?v=4';
+import { Detector, CAL_DEFAULT, CAL_NAMES, CAL_BOARD, solveH, mapH } from './vision.js?v=4';
 
 const inFrame = (() => { try { return window.top !== window.self; } catch { return true; } })();
 const video = $('#vid');

@@ -1,7 +1,7 @@
 // Kamera-Erkennung: vergleicht jedes Bild mit einem Referenzbild des Boards.
 // Sobald nach einer Bewegung wieder Ruhe herrscht, wird die Veränderung
 // ausgewertet: kleine Veränderung = neuer Dart, große = Hand/Person (Darts ziehen).
-import { scoreAt, R } from './board.js?v=3';
+import { scoreAt, R } from './board.js?v=4';
 
 // Kalibrierpunkte: äußerer Rand des Doppelrings in der Mitte von 20, 6, 3 und 11
 export const CAL_BOARD = [{ x: 0, y: -R.dOut }, { x: R.dOut, y: 0 }, { x: 0, y: R.dOut }, { x: -R.dOut, y: 0 }];
