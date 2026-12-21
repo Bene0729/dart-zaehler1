@@ -1,7 +1,7 @@
 // Computer-Gegner: zielt wie ein Spieler (T20, Checkout-Weg, Cricket-Taktik)
 // und streut seine Würfe mit einer Normalverteilung, je nach Stärke mehr oder weniger.
-import { scoreAt, ORDER, value } from './board.js?v=2';
-import * as G from './game.js?v=2';
+import { scoreAt, ORDER, value } from './board.js?v=3';
+import * as G from './game.js?v=3';
 
 // s = Streuung in mm (seitlich), höher heißt ungenauer. avg = ungefährer 3-Dart-Average bei 501.
 export const LEVELS = [
@@ -75,20 +75,37 @@ function aimX01(g, p) {
 
 function aimCricket(g, p) {
   const others = g.players.filter(o => o !== p);
-  const lead = Math.max(...others.map(o => o.points));
+  const cut = g.cfg.mode === 'cut';
   const open = G.CRICKET.filter(n => p.marks[n] < 3);
   const scoring = G.CRICKET.filter(n => p.marks[n] >= 3 && others.some(o => o.marks[n] < 3));
-  const n = scoring.length && (!open.length || p.points < lead) ? scoring[0] : open[0] ?? 20;
+  // Cricket: Punkte holen, wenn man hinten liegt. Cut-Throat: Punkte verteilen, wenn man selbst mehr hat.
+  const behind = cut ? p.points > Math.min(...others.map(o => o.points)) : p.points < Math.max(...others.map(o => o.points));
+  const n = scoring.length && (!open.length || behind) ? scoring[0] : open[0] ?? 20;
   return n === 25 ? { n: 25, m: 2 } : { n, m: 3 };
+}
+
+function aimKiller(g, p) {
+  if (!p.killer) return { n: p.num, m: 2 };
+  const foes = g.players.filter(o => o !== p && !o.out).sort((a, b) => a.lives - b.lives);
+  return { n: (foes[0] || p).num, m: 2 };
+}
+
+function aim(g, p) {
+  if (G.isX01(g)) return aimX01(g, p);
+  if (G.isCricket(g)) return aimCricket(g, p);
+  if (g.cfg.mode === 'killer') return aimKiller(g, p);
+  if (g.cfg.mode === 'shanghai') return { n: g.round <= 20 ? g.round : 20, m: 3 };
+  if (g.cfg.mode === 'atc') { const n = G.ATC[p.target] ?? 25; return n === 25 ? { n: 25, m: 2 } : { n, m: 1 }; }
+  return { n: 20, m: 3 };
 }
 
 // Ein Wurf des Computers für den Spieler am Zug. Liefert Treffer und Position in mm.
 export function throwDart(g, rng = Math.random) {
-  const p = g.players[g.cur], lv = LEVELS[p.bot] || LEVELS[3];
-  const aim = G.isX01(g) ? aimX01(g, p) : aimCricket(g, p);
-  const [ax, ay] = aimPoint(aim);
+  const p = g.players[g.cur], lv = LEVELS[G.thrower(g).bot] || LEVELS[3];
+  const target = aim(g, p);
+  const [ax, ay] = aimPoint(target);
   const x = ax + gauss(rng) * lv.s, y = ay + gauss(rng) * lv.s * 1.15;
-  return { d: scoreAt(x, y), x, y, aim };
+  return { d: scoreAt(x, y), x, y, aim: target };
 }
 
 // Spielt ein Spiel, in dem nur Computer spielen, sofort zu Ende
@@ -100,7 +117,7 @@ export function autoPlay(g, rng = Math.random) {
   if (!g.over) { // Notbremse, praktisch nie nötig
     const x01 = G.isX01(g);
     const best = g.players.reduce((b, p, i) => ((x01 ? p.score < g.players[b].score : p.points > g.players[b].points) ? i : b), 0);
-    g.players[best].legs = g.cfg.legs; g.over = true; g.winner = best;
+    g.players[best].legs = g.cfg.legs; g.players[best].sets = g.cfg.sets; g.over = true; g.winner = best;
   }
   return g;
 }

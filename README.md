@@ -2,19 +2,22 @@
 
 Web-App fürs iPhone, die Steeldart-Punkte per Handykamera erkennt und mitzählt.
 
-- 501 und 301 mit Double Out, Single Out oder Master Out (pro Spiel wählbar)
-- Cricket (15–20 und Bull)
-- 1 bis 6 Spieler, Legs („First to …“), Checkout-Vorschläge, Durchschnitt, Verlauf
-- **Computer-Gegner** zum Üben in fünf Stärken (Anfänger Ø 27 bis Profi Ø 93), auch mehrere Computer
-- **Turnier** im K.-o.-System mit Turnierbaum für 3 bis 16 Teilnehmer: Auslosung, Freilose, Spiele direkt aus dem Baum starten
-- Kamera-Erkennung: Dart wird nach jedem Wurf erkannt, Darts ziehen wechselt automatisch zum nächsten Spieler
-- Tastatur zum Korrigieren (Dart antippen, neuen Wert eingeben) und Rückgängig
-- Ansage per Sprachausgabe, Bildschirm bleibt an, Spielstand bleibt nach Neuladen erhalten
+- **Startmenü** mit Kacheln: Spiel, Gegen Computer, Turnier, Training. „Nochmal wie zuletzt“ startet das letzte Spiel mit einem Tipp.
+- **Spielarten**: 501 und 301 (Double, Single oder Master Out), Cricket, Cut-Throat Cricket, Killer, Shanghai
+- **Teams 2 gegen 2** (501, 301, Cricket, Cut-Throat) und **Sets und Legs**
+- 1 bis 6 Spieler, Checkout-Vorschläge, Average, Verlauf der Aufnahmen
+- **Computer-Gegner** in fünf Stärken (Anfänger Ø 27 bis Profi Ø 93)
+- **Turnier** für 3 bis 16 Teilnehmer: K.-o. mit Turnierbaum, Gruppenphase mit anschließender K.-o.-Runde oder Liga (jeder gegen jeden), auf Wunsch mit Spiel um Platz 3
+- **Training**: Around the Clock und Checkout-Training, mit Bestwert
+- **Spielerprofile und Statistik**: Average und Verlauf, 180er, höchstes Finish, Checkout-Quote, Cricket-MPR, direkter Vergleich, letzte Spiele
+- **Datensicherung** als Datei, zum Aufbewahren oder für ein anderes Handy
+- Kamera-Erkennung mit Einrichtungs-Assistent in vier Schritten
+- Spielbildschirm ohne Scrollen: Anzeige oben, Tastatur unten. Dart antippen zum Korrigieren, Rückgängig oben rechts
+- Ansage per Sprachausgabe, Bildschirm bleibt an, alles bleibt nach Neuladen erhalten
 
 ## Auf das iPhone bringen
 
 Die Kamera funktioniert in Safari nur, wenn die App über eine **https-Adresse** geöffnet wird.
-Der Ordner enthält alles, was dafür nötig ist (`index.html`, `style.css`, die `.js`-Dateien, Icons, Manifest).
 Alle Dateien liegen direkt im Hauptordner, es gibt keine Unterordner.
 Kostenlos geht das zum Beispiel so:
 
@@ -29,33 +32,61 @@ Kostenlos geht das zum Beispiel so:
 
 Danach in Safari: **Teilen › Zum Home-Bildschirm**. Die App startet dann wie eine normale App im Vollbild.
 
-## Gegen den Computer spielen
+## Bedienung
 
-Beim Einrichten auf **Computer hinzufügen** tippen und die Stärke wählen. Der Computer zielt wie ein
-echter Spieler (T20, Checkout-Weg, beim Cricket die passende Zahl) und streut je nach Stärke. Seine
-Würfe erscheinen auf einer kleinen Scheibe. „Rückgängig“ springt zurück zu deinem letzten Zug.
+Unten gibt es drei Bereiche: **Start**, **Statistik** und **Einstellungen**.
+
+**Spieler** legst du einmal an (beim Einrichten auf „Neuer Spieler“ oder in den Einstellungen).
+Danach tippst du beim Einrichten nur noch auf die Namen. Die Pfeile ändern die Reihenfolge,
+„Mischen“ lost sie aus. „Computer“ fügt einen Computer-Gegner hinzu, die Stärke stellst du darunter ein.
+
+**Spielarten**
+- *501 / 301*: Von 501 bzw. 301 auf genau 0. Checkout-Regel pro Spiel.
+- *Cricket*: 15 bis 20 und Bull schließen. Auf eigenen geschlossenen Zahlen gibt es Punkte,
+  solange ein Gegner sie noch offen hat. Die Tastatur zeigt nur 15 bis 20, alles andere ist ein Fehlwurf (0).
+- *Cut-Throat*: Wie Cricket, aber die Punkte bekommen die Gegner. Wenig Punkte gewinnen.
+- *Killer*: Jeder bekommt eine Zahl. Wer sein Doppel trifft, wird Killer und kann mit den Doppeln
+  der anderen deren Leben nehmen (3 Leben). Wer als Killer sein eigenes Doppel trifft, verliert selbst ein Leben.
+- *Shanghai*: 7 Runden, in Runde 1 zählt nur die 1, in Runde 2 nur die 2 usw. Single, Double und
+  Triple der Rundenzahl in einer Aufnahme heißt Shanghai und gewinnt sofort.
+- *Teams*: Genau 4 Spieler, die ersten zwei gegen die letzten zwei, abwechselnd am Board.
+- *Sets*: Bei „Sets zum Sieg“ größer als 1 gewinnt ein Set, wer zuerst die eingestellten Legs holt.
 
 ## Turnier
 
-1. Oben **Turnier** wählen, Spielmodus und Legs einstellen, Teilnehmer eintragen (auch Computer).
-2. **Paarungen auslosen** an: zufällige Auslosung. Aus: die Reihenfolge der Liste ist die Setzliste,
-   die ersten bekommen bei ungerader Teilnehmerzahl die Freilose.
-3. **Turnier starten**. Der Turnierbaum zeigt alle Paarungen; das nächste Spiel ist rot markiert.
-   Ein Spiel antippen startet es. Spiele Computer gegen Computer werden sofort simuliert.
-4. Nach dem Spiel geht es mit **Zum Turnierbaum** zurück, der Sieger rückt eine Runde weiter.
+1. **Turnier** wählen, Format, Spielart und Länge einstellen, Teilnehmer hinzufügen (auch Computer).
+2. **Paarungen auslosen** an: zufällige Auslosung. Aus: Die Reihenfolge der Liste ist die Setzliste.
+3. **Turnier starten**. Oben steht immer das nächste Spiel. Ein Spiel antippen startet es.
+   Spiele Computer gegen Computer werden sofort simuliert.
+4. Nach dem Spiel geht es mit **Zum Turnier** zurück.
 
-Das Turnier bleibt gespeichert, auch wenn die App zwischendurch geschlossen wird.
+- *K.-o.*: Wer verliert, ist raus. Bei ungerader Zahl gibt es Freilose.
+- *Gruppen + K.-o.*: Ab 6 Teilnehmern. 2 Gruppen (ab 11 Teilnehmern 4), jeder gegen jeden.
+  Die ersten zwei jeder Gruppe kommen über Kreuz in die K.-o.-Runde (Gruppe A Erster gegen Gruppe B Zweiter).
+- *Liga*: Jeder spielt einmal gegen jeden, die Tabelle entscheidet.
+- Tabelle: Siege, dann Leg-Differenz, dann gewonnene Legs, dann der direkte Vergleich.
+
+## Statistik und Sicherung
+
+Jedes beendete Spiel wird gespeichert (bis zu 1000 Spiele). Unter **Statistik** wählst du oben
+den Spieler. Die Grafik zeigt den Average der letzten 20 Spiele 501/301; antippen zeigt Datum und Wert.
+
+Alles bleibt nur auf dem Handy. Unter **Einstellungen › Sicherung speichern** entsteht eine Datei
+(zum Beispiel in „Dateien“ oder per AirDrop). Mit **Sicherung laden** holst du sie zurück, auch auf ein neues Handy.
 
 ## Kamera einrichten
 
-1. **Handy fest montieren** (Stativ oder Halterung), schräg seitlich, unter oder über dem Board,
+Kamera-Symbol oben rechts tippen, Kamerazugriff erlauben. Der Assistent führt in vier Schritten:
+
+1. **Handy montieren** (Stativ oder Halterung), schräg seitlich, unter oder über dem Board,
    etwa 40–70 cm entfernt. Das ganze Board muss im Bild sein. Bildschirmdrehung sperren.
-2. Kamera-Symbol oben rechts tippen, Kamerazugriff erlauben.
-3. **Vier Punkte ziehen**: auf den äußeren Rand des Doppelrings, jeweils in der Mitte von 20, 6, 3 und 11.
+2. **Vier Punkte setzen**: auf den äußeren Rand des Doppelrings, jeweils in der Mitte von 20, 6, 3 und 11.
    Eine Lupe hilft beim genauen Setzen. Das eingeblendete Gitter muss danach auf den Drähten liegen.
-4. **Spitze kalibrieren**: Board leer machen, „Spitze kalibrieren“ tippen und einen Dart von Hand
+3. **Spitze kalibrieren**: Board leer machen, „Spitze kalibrieren“ tippen und einen Dart von Hand
    genau ins Bullseye stecken. Die App misst daraus, wie lang die Spitze deiner Darts sichtbar ist.
-5. Im **Testmodus** ein paar Darts werfen und prüfen, ob die Felder stimmen.
+4. **Testen**: ein paar Darts werfen und prüfen, ob die Felder stimmen. Hier wird nichts gezählt.
+
+Unter **Feineinstellungen** gibt es Empfindlichkeit, Spitzenlänge, Schatten und das Zurücksetzen.
 
 Während des Spiels:
 - Nach jedem Dart erscheint der Wert automatisch (grüner Punkt = von der Kamera erkannt).
@@ -90,9 +121,15 @@ notfalls ein Tipp zum Korrigieren gehören dazu.
 ## Dateien
 
 - `index.html`, `style.css`: Oberfläche
-- `app.js`: Bedienung, Spielablauf, Kamera-Steuerung
-- `game.js`: Spielregeln (X01, Cricket), Checkout-Vorschläge
+- `app.js`: Start der App, Navigation, Startmenü, Spiel einrichten
+- `core.js`: gemeinsamer Zustand, Speichern, Dialoge, Symbole
+- `play.js`: Spielbildschirm, Tastatur, Computer-Züge, Ergebnis
+- `tourui.js`: Turnier-Ansicht (Turnierbaum, Gruppen, Tabelle)
+- `statsui.js`: Statistik-Ansicht und Einstellungen
+- `cam.js`: Kamera und Einrichtungs-Assistent
+- `game.js`: Spielregeln aller Spielarten, Checkout-Vorschläge
 - `bot.js`: Computer-Gegner
-- `tour.js`: Turnierbaum
+- `tour.js`: Turnierlogik (K.-o., Gruppen, Liga)
+- `stats.js`: Spielerprofile, Auswertung, Sicherung
 - `vision.js`: Kamera-Erkennung
 - `board.js`: Board-Geometrie, Wertung, Board-Grafik

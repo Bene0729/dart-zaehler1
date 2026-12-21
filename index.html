@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dart-Zähler</title>
-<meta name="claude:search" content="Ein Dart-Punktezähler fürs Smartphone: Die Handykamera schaut auf das Steeldart-Board, erkennt jeden Dart und rechnet die Punkte selbst aus. Bis zu sechs Spieler spielen 501, 301 oder Cricket mit Double, Single oder Master Out, gegen Freunde oder einen Computer-Gegner in fünf Stärken, oder im K.-o.-Turnier mit Turnierbaum für bis zu 16 Teilnehmer, mit Checkout-Vorschlägen, Ansage und großer Anzeige auf dunklem Grund in den Farben eines Dartboards. Auch als Dart-Scorer, Dartcounter oder Darts-App bekannt.">
+<meta name="claude:search" content="Ein Dart-Punktezähler fürs Smartphone: Die Handykamera schaut auf das Steeldart-Board, erkennt jeden Dart und rechnet die Punkte selbst aus. Bis zu sechs Spieler spielen 501, 301, Cricket, Cut-Throat, Killer oder Shanghai, auch in Teams und mit Sets, gegen Freunde oder einen Computer-Gegner in fünf Stärken, im Turnier mit K.-o.-Baum, Gruppenphase oder Liga, dazu Training, Spielerprofile und Statistik mit Average-Verlauf und direktem Vergleich, auf dunklem Grund in den Farben eines Dartboards. Auch als Dart-Scorer, Dartcounter oder Darts-App bekannt.">
 <meta name="theme-color" content="#0e0f0d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -16,19 +16,22 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 
 <header class="top" id="top">
-  <button class="icon" id="homeBtn" aria-label="Zum Start" hidden>
+  <button type="button" class="icon" id="backBtn" aria-label="Zurück" hidden>
     <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
   </button>
   <div class="title" id="title">Dart-Zähler</div>
-  <button class="icon" id="camBtn" aria-label="Kamera">
+  <button type="button" class="icon" id="logBtn" aria-label="Verlauf der Aufnahmen" hidden>
+    <svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>
+  </button>
+  <button type="button" class="icon" id="camBtn" aria-label="Kamera">
     <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
   </button>
-  <button class="icon" id="undoBtn" aria-label="Rückgängig" hidden>
+  <button type="button" class="icon" id="undoBtn" aria-label="Rückgängig" hidden>
     <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
   </button>
 </header>
@@ -44,160 +47,85 @@
     <div class="cam-info">
       <p class="cam-status" id="camStatus" role="status">Kamera aus</p>
       <div class="cam-btns">
-        <button class="ghost" id="pauseBtn">Pause</button>
-        <button class="ghost" id="setupCamBtn">Einrichten</button>
+        <button type="button" class="ghost" id="pauseBtn">Pause</button>
+        <button type="button" class="ghost" id="setupCamBtn">Einrichten</button>
       </div>
     </div>
     <div class="cam-panel" id="camPanel">
       <div class="cam-head">
-        <h2>Kamera einrichten</h2>
-        <button class="primary small" id="camDone">Fertig</button>
+        <div><small id="camStepNo">Schritt 1 von 4</small><h2 id="camStepTitle">Handy montieren</h2></div>
+        <button type="button" class="ghost small" id="camDone">Schließen</button>
       </div>
+      <p class="step-txt" id="camStepTxt"></p>
       <p class="hit-out" id="hitOut" aria-live="polite"></p>
-      <ol class="steps">
-        <li><b>Handy fest montieren</b> – schräg seitlich, unter oder über dem Board, etwa 40–70 cm entfernt. Das ganze Board muss im Bild sein, Bildschirmsperre beim Drehen aus.</li>
-        <li><b>Vier Punkte ziehen</b> auf den äußeren Rand des Doppelrings, jeweils in der Mitte der Felder <b>20, 6, 3 und 11</b>. Das Gitter muss danach genau auf den Drähten liegen.</li>
-        <li><b>Spitze kalibrieren:</b> Board leer machen, Knopf drücken und einen Dart von Hand genau ins Bullseye stecken.</li>
-        <li><b>Testwurf:</b> Im Testmodus zeigt die App oben das erkannte Feld, ohne zu zählen.</li>
-      </ol>
-      <div class="btn-row">
-        <button class="ghost" id="tipCalBtn">Spitze kalibrieren</button>
-        <button class="ghost" id="relearnBtn">Board neu einlernen</button>
-        <button class="ghost" id="calResetBtn">Punkte zurücksetzen</button>
+      <button type="button" class="primary wide" id="tipCalBtn" hidden>Spitze kalibrieren</button>
+      <div class="step-nav">
+        <button type="button" class="ghost" id="camPrev">Zurück</button>
+        <button type="button" class="primary" id="camNext">Weiter</button>
       </div>
-      <label class="range">Empfindlichkeit <output id="sensOut"></output>
-        <input type="range" id="sens" min="1" max="10" step="1">
-      </label>
-      <label class="range">Sichtbare Spitzenlänge <output id="tipOut"></output>
-        <input type="range" id="tipLen" min="0" max="40" step="0.5">
-      </label>
-      <label class="switch"><input type="checkbox" id="shadow"><span>Schatten ignorieren</span></label>
-      <label class="switch"><input type="checkbox" id="testMode"><span>Testmodus (Treffer zählen nicht)</span></label>
-      <p class="fine">Tipp: Gleichmäßiges Licht von vorn (z. B. ein LED-Ring) vermeidet Schatten und macht die Erkennung genauer. Erkennt die App zu viel, Empfindlichkeit senken; verpasst sie Darts, erhöhen.</p>
-      <button class="ghost wide" id="camOffBtn">Kamera ausschalten</button>
-    </div>
-  </section>
-
-  <!-- Start -->
-  <section id="setup" class="screen">
-    <div class="hero">
-      <div class="hero-txt">
-        <h1>Dart-Zähler</h1>
-        <p>Die Kamera sieht, wo deine Darts stecken, und rechnet mit. 501, 301 und Cricket, mit Freunden, gegen den Computer oder im Turnier.</p>
-        <div class="resume">
-          <button class="primary" id="resumeBtn" hidden>Laufendes Spiel fortsetzen</button>
-          <button class="primary" id="resumeTourBtn" hidden>Turnier fortsetzen</button>
+      <details class="fine-set">
+        <summary>Feineinstellungen</summary>
+        <label class="range">Empfindlichkeit <output id="sensOut"></output>
+          <input type="range" id="sens" min="1" max="10" step="1">
+        </label>
+        <label class="range">Sichtbare Spitzenlänge <output id="tipOut"></output>
+          <input type="range" id="tipLen" min="0" max="40" step="0.5">
+        </label>
+        <label class="switch"><input type="checkbox" id="shadow"><span>Schatten ignorieren</span></label>
+        <div class="btn-row">
+          <button type="button" class="ghost" id="relearnBtn">Board neu einlernen</button>
+          <button type="button" class="ghost" id="calResetBtn">Punkte zurücksetzen</button>
         </div>
-      </div>
-      <div class="hero-board" id="heroBoard"></div>
-    </div>
-
-    <form id="setupForm" class="setup" autocomplete="off">
-      <fieldset>
-        <legend>Format</legend>
-        <div class="seg" id="formatSeg">
-          <label><input type="radio" name="format" value="game"><span>Einzelspiel</span></label>
-          <label><input type="radio" name="format" value="tour"><span>Turnier</span></label>
-        </div>
-        <p class="fine" id="formatHint"></p>
-      </fieldset>
-
-      <fieldset>
-        <legend>Spiel</legend>
-        <div class="seg" id="modeSeg">
-          <label><input type="radio" name="mode" value="501"><span>501</span></label>
-          <label><input type="radio" name="mode" value="301"><span>301</span></label>
-          <label><input type="radio" name="mode" value="cricket"><span>Cricket</span></label>
-        </div>
-      </fieldset>
-
-      <fieldset id="outSet">
-        <legend>Checkout</legend>
-        <div class="seg" id="outSeg">
-          <label><input type="radio" name="out" value="double"><span>Double Out</span></label>
-          <label><input type="radio" name="out" value="single"><span>Single Out</span></label>
-          <label><input type="radio" name="out" value="master"><span>Master Out</span></label>
-        </div>
-        <p class="fine" id="outHint"></p>
-      </fieldset>
-
-      <fieldset>
-        <legend id="legsLegend">Legs zum Sieg</legend>
-        <div class="stepper">
-          <button type="button" class="ghost" id="legsMinus" aria-label="Weniger Legs">−</button>
-          <output id="legsOut">1</output>
-          <button type="button" class="ghost" id="legsPlus" aria-label="Mehr Legs">+</button>
-        </div>
-      </fieldset>
-
-      <fieldset>
-        <legend><span id="pLegend">Spieler</span> <span class="count" id="pCount"></span></legend>
-        <ol class="plist" id="plist"></ol>
-        <div class="add-row">
-          <button type="button" class="ghost" id="addPlayer">Spieler hinzufügen</button>
-          <button type="button" class="ghost" id="addBot">Computer hinzufügen</button>
-        </div>
-        <label class="switch" id="drawRow"><input type="checkbox" id="draw"><span>Paarungen auslosen<small class="fine">Aus: Reihenfolge der Liste ist die Setzliste</small></span></label>
-      </fieldset>
-
-      <fieldset>
-        <legend>Optionen</legend>
-        <label class="switch"><input type="checkbox" id="voice"><span>Ansage (Sprachausgabe)</span></label>
-      </fieldset>
-
-      <div class="camcard">
-        <div>
-          <b>Kamera-Erkennung</b>
-          <p class="fine" id="camCardTxt"></p>
-        </div>
-        <button type="button" class="ghost" id="camCardBtn">Kamera einrichten</button>
-      </div>
-
-      <button type="submit" class="primary big" id="startBtn">Spiel starten</button>
-    </form>
-  </section>
-
-  <!-- Turnier -->
-  <section id="tour" class="screen" hidden>
-    <div class="tour-head" id="tourHead"></div>
-    <div class="bracket" id="bracket"></div>
-    <button type="button" class="ghost tour-end" data-tour="end">Turnier beenden</button>
-  </section>
-
-  <!-- Spiel -->
-  <section id="game" class="screen" hidden>
-    <div class="game-main">
-      <div class="active" id="active"></div>
-      <div id="board2"></div>
-    </div>
-    <div class="game-side">
-      <div class="keypad" id="keypad">
-        <div class="mods">
-          <button type="button" data-mod="2" aria-pressed="false">Double</button>
-          <button type="button" data-mod="3" aria-pressed="false">Triple</button>
-          <button type="button" data-k="25">25</button>
-          <button type="button" data-k="50">Bull</button>
-          <button type="button" data-k="0">0</button>
-        </div>
-        <div class="nums" id="nums"></div>
-        <div class="acts">
-          <button type="button" class="ghost" data-act="del">Löschen</button>
-          <button type="button" class="primary" data-act="next">Weiter</button>
-        </div>
-      </div>
-      <details class="log" id="logBox">
-        <summary>Verlauf</summary>
-        <ol id="log"></ol>
+        <p class="fine">Tipp: Gleichmäßiges Licht von vorn (z. B. ein LED-Ring) vermeidet Schatten und macht die Erkennung genauer. Erkennt die App zu viel, Empfindlichkeit senken; verpasst sie Darts, erhöhen.</p>
+        <button type="button" class="ghost wide" id="camOffBtn">Kamera ausschalten</button>
       </details>
     </div>
   </section>
+
+  <section id="home" class="screen"></section>
+  <section id="setup" class="screen" hidden></section>
+  <section id="tour" class="screen" hidden></section>
+  <section id="stats" class="screen" hidden></section>
+  <section id="settings" class="screen" hidden></section>
+
+  <!-- Spiel -->
+  <section id="game" hidden>
+    <div class="active" id="active"></div>
+    <div id="board2"></div>
+    <div class="keypad" id="keypad">
+      <div class="mods">
+        <button type="button" data-mod="2" aria-pressed="false">Double</button>
+        <button type="button" data-mod="3" aria-pressed="false">Triple</button>
+        <button type="button" data-k="25">25</button>
+        <button type="button" data-k="50">Bull</button>
+        <button type="button" data-k="0">0</button>
+      </div>
+      <div class="nums" id="nums"></div>
+      <div class="acts">
+        <button type="button" class="ghost" data-act="del">Löschen</button>
+        <button type="button" class="primary" data-act="next">Weiter</button>
+      </div>
+    </div>
+  </section>
 </main>
+
+<nav class="tabs" id="tabs" aria-label="Hauptmenü">
+  <button type="button" data-tab="home" aria-current="page">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/></svg><span>Start</span>
+  </button>
+  <button type="button" data-tab="stats">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4M4 20h16"/><path d="M7 15l4-4 3 3 5-6"/></svg><span>Statistik</span>
+  </button>
+  <button type="button" data-tab="settings">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Einstellungen</span>
+  </button>
+</nav>
 
 <div class="dlg" id="dlg" hidden>
   <div class="dlg-box" role="dialog" aria-modal="true" id="dlgBox"></div>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script type="module" src="app.js?v=2"></script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>
