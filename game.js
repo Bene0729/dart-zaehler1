@@ -1,5 +1,5 @@
 // Spielregeln: X01 (501/301), Cricket, Cut-Throat, Killer, Shanghai, Teams, Sets und Training.
-import { value, label } from './board.js?v=4';
+import { value, label } from './board.js?v=5';
 
 export const CRICKET = [20, 19, 18, 17, 16, 15, 25];
 export const ATC = [...Array.from({ length: 20 }, (_, i) => i + 1), 25];

@@ -1,15 +1,16 @@
-// Dart-Zähler: Navigation, Startmenü, Spiel einrichten und Start der App
-import { $, $$, esc, clamp, S, ui, app, save, saveHistory, toast, ask, askName, keepAwake, ICON, profile, snapshot, KEY, HKEY, MAX_PLAYERS, APP_VERSION } from './core.js?v=4';
-import { unlock } from './fx.js?v=4';
-import { boardSVG } from './board.js?v=4';
-import * as G from './game.js?v=4';
-import * as Bot from './bot.js?v=4';
-import * as T from './tour.js?v=4';
-import { newProfile, initials, trainBest, record } from './stats.js?v=4';
-import { initCam, camOn, camReady } from './cam.js?v=4';
-import { initGame } from './play.js?v=4';
-import { initTour } from './tourui.js?v=4';
-import { initStats, renderStats, initSettings, renderSettings } from './statsui.js?v=4';
+// Tops (Dart-Zähler): Navigation, Startmenü, Spiel einrichten und Start der App
+import { $, $$, esc, clamp, S, ui, app, save, saveHistory, toast, ask, askName, keepAwake, ICON, profile, snapshot, KEY, HKEY, MAX_PLAYERS, APP_VERSION } from './core.js?v=5';
+import { unlock } from './fx.js?v=5';
+import { LOGO_MARK } from './logo.js?v=5';
+import { boardSVG } from './board.js?v=5';
+import * as G from './game.js?v=5';
+import * as Bot from './bot.js?v=5';
+import * as T from './tour.js?v=5';
+import { newProfile, initials, trainBest, record } from './stats.js?v=5';
+import { initCam, camOn, camReady } from './cam.js?v=5';
+import { initGame } from './play.js?v=5';
+import { initTour } from './tourui.js?v=5';
+import { initStats, renderStats, initSettings, renderSettings } from './statsui.js?v=5';
 
 const VIEWS = ['home', 'setup', 'game', 'tour', 'stats', 'settings'];
 const TABS = ['home', 'stats', 'settings'];
@@ -32,8 +33,11 @@ function show(v) {
   if (v === 'game' && !S.game) v = 'home';
   if (v === 'tour' && !S.tour) v = 'home';
   if (!VIEWS.includes(v)) v = 'home';
+  const changed = S.view !== v || $('#' + v).hidden;
   S.view = v;
   for (const x of VIEWS) $('#' + x).hidden = x !== v;
+  // sanfter Wechsel zwischen den Seiten
+  if (changed) { const el = $('#' + v); el.classList.remove('view-in'); void el.offsetWidth; el.classList.add('view-in'); }
   const tab = TABS.includes(v);
   $('#tabs').hidden = !tab;
   document.body.classList.toggle('has-tabs', tab);
@@ -53,7 +57,8 @@ function show(v) {
 
 function updateTitle() {
   const v = S.view, g = S.game;
-  let t = 'Dart-Zähler';
+  if (v === 'home') { $('#title').innerHTML = `<span class="brand">${LOGO_MARK}<b>Tops</b></span>`; return; }
+  let t = 'Tops';
   if (v === 'setup') t = KIND_TITLE[S.setup.kind] || t;
   else if (v === 'tour') t = 'Turnier';
   else if (v === 'stats') t = 'Statistik';
@@ -162,7 +167,7 @@ function renderHome() {
   }
   const tile = (kind, icon, title, sub) => `<button type="button" class="tile" data-kind="${kind}">${icon}<b>${title}</b><small>${sub}</small></button>`;
   $('#home').innerHTML = `
-    <div class="home-hero"><div><h1>Dart-Zähler</h1><p>Die Kamera sieht, wo deine Darts stecken, und rechnet mit.</p></div><div class="hero-board">${boardSVG({ numbers: false })}</div></div>
+    <div class="home-hero"><div><h1>Game on!</h1><p>Die Kamera sieht, wo deine Darts stecken, und rechnet mit.</p></div><div class="hero-board">${boardSVG({ numbers: false })}</div></div>
     ${cards.length ? `<div class="rcards">${cards.join('')}</div>` : ''}
     <div class="tiles">
       ${tile('game', ICON.people, 'Spiel', 'Bis 6 Spieler, auch Teams')}

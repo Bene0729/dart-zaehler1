@@ -1,12 +1,12 @@
 // Spielbildschirm: Anzeige je Spielmodus, Tastatur, Computer-Gegner, Rückgängig und Ergebnis
-import { $, $$, esc, fmt, S, ui, app, save, saveHistory, toast, dialog, hush, ICON, profile } from './core.js?v=4';
-import { boardSVG, label } from './board.js?v=4';
-import * as G from './game.js?v=4';
-import * as Bot from './bot.js?v=4';
-import * as T from './tour.js?v=4';
-import { record, trainBest } from './stats.js?v=4';
-import * as C from './caller.js?v=4';
-import { sound, banner, confetti, shake, countTo, restart } from './fx.js?v=4';
+import { $, $$, esc, fmt, S, ui, app, save, saveHistory, toast, dialog, hush, ICON, profile } from './core.js?v=5';
+import { boardSVG, label } from './board.js?v=5';
+import * as G from './game.js?v=5';
+import * as Bot from './bot.js?v=5';
+import * as T from './tour.js?v=5';
+import { record, trainBest } from './stats.js?v=5';
+import * as C from './caller.js?v=5';
+import { sound, banner, confetti, shake, countTo, restart } from './fx.js?v=5';
 
 const MARK = [
   '',

@@ -1,10 +1,11 @@
 // Statistik pro Spieler (mit Verlaufsgrafik) und Einstellungen mit Datensicherung
-import { $, esc, fmt, S, ui, app, save, saveHistory, toast, ask, askName, ICON, profile, APP_VERSION, speechOk, voicesFor, pickVoice, voiceId, onVoices, hush } from './core.js?v=4';
-import { sample, callVoiceOn } from './caller.js?v=4';
-import { sound, banner, confetti, unlock } from './fx.js?v=4';
-import * as G from './game.js?v=4';
-import { profileStats, initials, newProfile, backup, restoreBackup } from './stats.js?v=4';
-import { camText, camOn } from './cam.js?v=4';
+import { $, esc, fmt, S, ui, app, save, saveHistory, toast, ask, askName, ICON, profile, APP_VERSION, speechOk, voicesFor, pickVoice, voiceId, onVoices, hush } from './core.js?v=5';
+import { sample, callVoiceOn } from './caller.js?v=5';
+import { sound, banner, confetti, unlock } from './fx.js?v=5';
+import * as G from './game.js?v=5';
+import * as Bot from './bot.js?v=5';
+import { profileStats, initials, newProfile, backup, restoreBackup } from './stats.js?v=5';
+import { camText, camOn } from './cam.js?v=5';
 
 const LINE = '#3fb377';      // auf der Kartenfläche geprüfte Linienfarbe
 const SURFACE = '#191b18';
@@ -67,7 +68,8 @@ export function renderStats() {
     ? `<section class="card"><h3>Training</h3><div class="train-row">${r.atcBest != null ? `<span>Around the Clock <b>${r.atcBest} Darts</b></span>` : ''}${r.coBest != null ? `<span>Checkout-Training <b>${r.coBest} von ${G.CO_ROUNDS}</b></span>` : ''}</div></section>` : '';
   const h2h = r.h2h.length ? `<section class="card"><h3>Direkter Vergleich</h3><ul class="h2h">${r.h2h.slice(0, 8).map(h => {
     const n = h.w + h.l;
-    return `<li><span class="nm"><i style="background:${h.color || '#6f6a5c'}"></i>${esc(h.name)}</span><span class="bar" aria-hidden="true"><i style="width:${h.w / n * 100}%"></i></span><b>${h.w}:${h.l}</b></li>`;
+    const nm = h.bot ? `Computer<small>${esc(Bot.LEVELS[h.bot]?.name || '')}</small>` : esc(h.name);
+    return `<li><span class="nm"><i style="background:${h.color || '#6f6a5c'}"></i><span class="nt">${nm}</span></span><span class="bar" aria-hidden="true"><i style="width:${h.w / n * 100}%"></i></span><b>${h.w}:${h.l}</b></li>`;
   }).join('')}</ul><p class="fine">Siege : Niederlagen in Spielen eins gegen eins.</p></section>` : '';
   const recent = `<section class="card"><h3>Letzte Spiele</h3><ul class="recent">${r.recent.map(e => {
     const score = e.sets ? `${e.sets.join(':')} Sets` : e.legs.length === 2 ? e.legs.join(':') : '';
@@ -195,11 +197,11 @@ export function initSettings() {
 }
 
 async function doBackup() {
-  const text = backup(S), name = `dart-zaehler-sicherung-${new Date().toISOString().slice(0, 10)}.json`;
+  const text = backup(S), name = `tops-sicherung-${new Date().toISOString().slice(0, 10)}.json`;
   let file = null;
   try { file = new File([text], name, { type: 'application/json' }); } catch { /* alter Browser */ }
   if (file && navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Dart-Zähler Sicherung' }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+    try { await navigator.share({ files: [file], title: 'Tops Sicherung' }); return; } catch (e) { if (e?.name === 'AbortError') return; }
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file || new Blob([text], { type: 'application/json' }));
@@ -267,7 +269,14 @@ export function renderSettings() {
       <div class="btn-row"><button type="button" class="ghost" data-s="backup">Sicherung speichern</button><button type="button" class="ghost" data-s="restore">Sicherung laden</button></div>
       <input type="file" id="restoreFile" accept="application/json,.json" hidden>
       <button type="button" class="ghost wide danger" data-s="clear" ${S.history.length ? '' : 'disabled'}>Statistik löschen (${S.history.length} Spiele)</button></section>
-    <section class="card about"><h3>Über</h3><p class="fine">Dart-Zähler, Version ${APP_VERSION}. Läuft komplett im Browser, kostenlos und ohne Anmeldung. Das Kamerabild wird nur auf dem Handy ausgewertet und nirgends hochgeladen.</p>
+    <section class="card about"><h3>Über Tops</h3><p class="fine">Version ${APP_VERSION}. „Tops“ heißt im Darts die Doppel 20. Die App läuft komplett im Browser, kostenlos, ohne Anmeldung und ohne Werbung.</p>
+      <h4>Datenschutz</h4>
+      <ul class="fine privacy">
+        <li>Spieler, Spiele und Statistik werden nur auf diesem Gerät gespeichert.</li>
+        <li>Das Kamerabild wird nur auf dem Handy ausgewertet, nie gespeichert und nie hochgeladen.</li>
+        <li>Keine Tracker und keine Schriften oder Dienste von Dritten.</li>
+        <li>Die Seite liefert GitHub Pages aus. Dabei sieht GitHub wie bei jeder Website deine IP-Adresse.</li>
+      </ul>
       <p class="fine offline-state">${offlineText()}</p>
       ${ui.update ? '<button type="button" class="primary wide" data-s="reload">Neue Version laden</button>' : ''}</section>`;
 }

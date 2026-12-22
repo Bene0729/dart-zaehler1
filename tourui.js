@@ -1,10 +1,10 @@
 // Turnier-Ansicht: nächstes Spiel, Gruppen und Tabelle, Turnierbaum, Siegerpodest
-import { $, esc, S, ui, app, save, toast, ask, ICON, profile } from './core.js?v=4';
-import { callDraw, callChampion } from './caller.js?v=4';
-import { sound, confetti } from './fx.js?v=4';
-import * as G from './game.js?v=4';
-import * as Bot from './bot.js?v=4';
-import * as T from './tour.js?v=4';
+import { $, esc, S, ui, app, save, toast, ask, ICON, profile } from './core.js?v=5';
+import { callDraw, callChampion } from './caller.js?v=5';
+import { sound, confetti } from './fx.js?v=5';
+import * as G from './game.js?v=5';
+import * as Bot from './bot.js?v=5';
+import * as T from './tour.js?v=5';
 
 export function initTour() {
   $('#tour').addEventListener('click', e => {

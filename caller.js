@@ -1,7 +1,7 @@
 // Ansagen wie beim Turnier-Caller, auf Deutsch oder Englisch, mit etwas Abwechslung
-import { S, say } from './core.js?v=4';
-import { spoken } from './board.js?v=4';
-import * as G from './game.js?v=4';
+import { S, say } from './core.js?v=5';
+import { spoken } from './board.js?v=5';
+import * as G from './game.js?v=5';
 
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const en = () => S.setup.audio.lang === 'en';

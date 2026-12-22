@@ -1,6 +1,6 @@
 {
-  "name": "Dart-Zähler",
-  "short_name": "Dart-Zähler",
+  "name": "Tops – Dart-Zähler",
+  "short_name": "Tops",
   "description": "Zählt Dartpunkte automatisch mit der Handykamera. 501, 301, Cricket, Killer, Shanghai und Turniere für bis zu sechs Spieler, mit Ansage, auch offline.",
   "start_url": "./",
   "scope": "./",

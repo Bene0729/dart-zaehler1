@@ -1,5 +1,5 @@
 // Töne (Web Audio, ohne Dateien) und kleine Effekte: Banner, Konfetti, Wackeln, Hochzählen
-import { S } from './core.js?v=4';
+import { S } from './core.js?v=5';
 
 const reduced = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const fxOn = () => S.setup.audio.fx !== false;

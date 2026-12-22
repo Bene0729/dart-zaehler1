@@ -8,7 +8,7 @@ export const fmt = (v, d = 1) => (v == null || !isFinite(v) ? '–' : v.toFixed(
 export const KEY = 'dartzaehler.v1';
 export const HKEY = 'dartzaehler.hist';
 export const MAX_PLAYERS = 6;
-export const APP_VERSION = '4';
+export const APP_VERSION = '5';
 
 export const S = {
   setup: {
@@ -56,6 +56,10 @@ export function toast(msg, btn, fn) {
 // keep: Knöpfe mit data-keep lassen ihn offen.
 export function dialog(html, handlers = {}, cls = '') {
   const d = $('#dlg'), box = $('#dlgBox');
+  // Effekte nicht über dem Dialog: Schriftzug weg, Konfetti dahinter
+  document.querySelector('.fx-banner')?.remove();
+  const conf = document.querySelector('.fx-confetti');
+  if (conf) conf.style.zIndex = '55';
   box.className = 'dlg-box ' + cls;
   box.innerHTML = html;
   d.hidden = false;

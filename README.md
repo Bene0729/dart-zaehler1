@@ -1,6 +1,7 @@
-# Dart-Zähler
+# Tops – Dart-Zähler
 
 Web-App fürs iPhone, die Steeldart-Punkte per Handykamera erkennt und mitzählt.
+„Tops“ heißt im Darts die Doppel 20.
 
 - **Startmenü** mit Kacheln: Spiel, Gegen Computer, Turnier, Training. „Nochmal wie zuletzt“ startet das letzte Spiel mit einem Tipp.
 - **Spielarten**: 501 und 301 (Double, Single oder Master Out), Cricket, Cut-Throat Cricket, Killer, Shanghai
@@ -33,7 +34,13 @@ Kostenlos geht das zum Beispiel so:
 1. Auf einem Computer `app.netlify.com/drop` öffnen.
 2. Diesen Ordner in das Fenster ziehen, die angezeigte Adresse auf dem iPhone öffnen.
 
-Danach in Safari: **Teilen › Zum Home-Bildschirm**. Die App startet dann wie eine normale App im Vollbild.
+Danach in Safari: **Teilen › Zum Home-Bildschirm**. Die App startet dann wie eine normale App im Vollbild,
+mit eigenem Symbol und dunklem Startbildschirm.
+
+Wer die App schon vor Version 5 auf dem Home-Bildschirm hatte, behält dort das alte Symbol und den alten Namen.
+Die App selbst ist trotzdem neu. Für das neue Symbol: zuerst unter *Einstellungen › Sicherung speichern*,
+dann das alte Symbol löschen, neu über Safari hinzufügen und die Sicherung laden. Ohne Sicherung
+gehen beim Löschen des Symbols Spieler und Statistik verloren.
 
 ## Bedienung
 
@@ -162,3 +169,7 @@ notfalls ein Tipp zum Korrigieren gehören dazu.
 - `stats.js`: Spielerprofile, Auswertung, Sicherung
 - `vision.js`: Kamera-Erkennung
 - `board.js`: Board-Geometrie, Wertung, Board-Grafik
+- `logo.js`: Logo (SVG)
+- `icon-180.png`, `icon-512.png`: App-Symbol; `splash-*.png`: Startbildschirme für die iPhone-Größen
+- `barlow-*.woff2`: Schrift Barlow, liegt bei der App, damit nichts von fremden Servern geladen wird
+  (Copyright The Barlow Project Authors, SIL Open Font License 1.1, github.com/jpt/barlow)

@@ -1,13 +1,13 @@
 // Offline-Modus: legt alle Dateien der App auf dem Gerät ab.
 // Bei einer neuen Version hier VERSION erhöhen (und überall ?v=… anpassen).
-const VERSION = '4';
+const VERSION = '5';
 const CACHE = 'dart-zaehler-v' + VERSION;
-const FONT_CACHE = 'dart-zaehler-fonts';
 const V = '?v=' + VERSION;
 const FILES = [
   './', './index.html', './manifest.webmanifest', './icon-180.png', './icon-512.png',
   './style.css' + V,
-  ...['app', 'board', 'bot', 'caller', 'cam', 'core', 'fx', 'game', 'play', 'stats', 'statsui', 'tour', 'tourui', 'vision'].map(f => `./${f}.js${V}`)
+  ...['barlow-400', 'barlow-500', 'barlow-600', 'barlow-condensed-600', 'barlow-condensed-700'].map(f => `./${f}.woff2`),
+  ...['app', 'board', 'bot', 'caller', 'cam', 'core', 'fx', 'game', 'logo', 'play', 'stats', 'statsui', 'tour', 'tourui', 'vision'].map(f => `./${f}.js${V}`)
 ];
 
 self.addEventListener('install', e => {
@@ -21,7 +21,7 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k.startsWith('dart-zaehler-') && k !== CACHE && k !== FONT_CACHE) await caches.delete(k);
+    for (const k of await caches.keys()) if (k.startsWith('dart-zaehler-') && k !== CACHE) await caches.delete(k);
     await self.clients.claim();
     for (const c of await self.clients.matchAll({ type: 'window' })) c.postMessage({ type: 'sw-activated', version: VERSION });
   })());
@@ -54,26 +54,11 @@ async function asset(req) {
   return res;
 }
 
-// Schriften: gespeicherte sofort, im Hintergrund auffrischen
-async function font(e) {
-  const c = await caches.open(FONT_CACHE);
-  const hit = await c.match(e.request);
-  const net = fetch(e.request).then(res => {
-    if (res.ok || res.type === 'opaque') c.put(e.request, res.clone());
-    return res;
-  });
-  if (hit) { e.waitUntil(net.then(() => {}, () => {})); return hit; }
-  return net;
-}
-
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin === self.location.origin) {
-    if (req.mode === 'navigate') e.respondWith(page(e));
-    else e.respondWith(asset(req));
-  } else if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
-    e.respondWith(font(e));
-  }
+  if (url.origin !== self.location.origin) return;
+  if (req.mode === 'navigate') e.respondWith(page(e));
+  else e.respondWith(asset(req));
 });

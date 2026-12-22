@@ -3,20 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Dart-Zähler</title>
-<meta name="claude:search" content="Ein Dart-Punktezähler fürs Smartphone: Die Handykamera schaut auf das Steeldart-Board, erkennt jeden Dart und rechnet die Punkte selbst aus. Bis zu sechs Spieler spielen 501, 301, Cricket, Cut-Throat, Killer oder Shanghai, auch in Teams und mit Sets, gegen Freunde oder einen Computer-Gegner in fünf Stärken, im Turnier mit K.-o.-Baum, Gruppenphase oder Liga, dazu Training, Spielerprofile und Statistik mit Average-Verlauf und direktem Vergleich, Ansage wie im Fernsehen auf Deutsch oder Englisch mit Tönen und Konfetti, auch offline nutzbar, auf dunklem Grund in den Farben eines Dartboards. Auch als Dart-Scorer, Dartcounter oder Darts-App bekannt.">
+<title>Tops – Dart-Zähler</title>
+<meta name="claude:search" content="Tops, ein Dart-Punktezähler fürs Smartphone: Die Handykamera schaut auf das Steeldart-Board, erkennt jeden Dart und rechnet die Punkte selbst aus. Bis zu sechs Spieler spielen 501, 301, Cricket, Cut-Throat, Killer oder Shanghai, auch in Teams und mit Sets, gegen Freunde oder einen Computer-Gegner in fünf Stärken, im Turnier mit K.-o.-Baum, Gruppenphase oder Liga, dazu Training, Spielerprofile und Statistik mit Average-Verlauf und direktem Vergleich, Ansage wie im Fernsehen auf Deutsch oder Englisch mit Tönen und Konfetti, auch offline nutzbar, auf dunklem Grund in den Farben eines Dartboards. Auch als Dart-Scorer, Dartcounter oder Darts-App bekannt.">
 <meta name="theme-color" content="#0e0f0d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Dart-Zähler">
+<meta name="apple-mobile-web-app-title" content="Tops">
 <link rel="apple-touch-icon" href="icon-180.png">
+<!-- Startbildschirme fürs iPhone (Home-Bildschirm-App) -->
+<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash-1320x2868.png">
+<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash-1206x2622.png">
+<link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash-1260x2736.png">
+<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash-1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash-1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash-1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash-1284x2778.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash-1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash-828x1792.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash-1242x2688.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash-1242x2208.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash-750x1334.png">
+<link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash-640x1136.png">
 <link rel="icon" type="image/png" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="preload" href="barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="barlow-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 
@@ -24,7 +37,7 @@
   <button type="button" class="icon" id="backBtn" aria-label="Zurück" hidden>
     <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
   </button>
-  <div class="title" id="title">Dart-Zähler</div>
+  <div class="title" id="title">Tops</div>
   <button type="button" class="icon" id="logBtn" aria-label="Verlauf der Aufnahmen" hidden>
     <svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>
   </button>
@@ -126,6 +139,6 @@
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

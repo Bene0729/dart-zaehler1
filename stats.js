@@ -1,5 +1,5 @@
 // Spielerprofile, Spielverlauf, Auswertung pro Spieler und Datensicherung
-import { MODES } from './game.js?v=4';
+import { MODES } from './game.js?v=5';
 
 export const COLORS = ['#c8261f', '#1d9c57', '#2f7fd8', '#e2b33c', '#9b59d0', '#e0712c', '#18a5a7', '#d6488f'];
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -69,7 +69,7 @@ export function profileStats(S, pid, botName = l => `Computer ${l}`) {
       const op = e.sides.find(s => s !== side).members[0];
       const key = op.pid || (op.bot ? `bot${op.bot}` : `n:${op.name}`);
       const name = op.pid ? (S.profiles.find(p => p.id === op.pid)?.name || op.name) : op.bot ? botName(op.bot) : op.name;
-      const h = r.h2h.get(key) || { name, w: 0, l: 0, color: S.profiles.find(p => p.id === op.pid)?.color };
+      const h = r.h2h.get(key) || { name, bot: op.pid ? 0 : +op.bot || 0, w: 0, l: 0, color: S.profiles.find(p => p.id === op.pid)?.color };
       side.won ? h.w++ : h.l++;
       r.h2h.set(key, h);
     }
@@ -106,7 +106,7 @@ export function backup(S) {
 export function restoreBackup(S, text) {
   let d;
   try { d = JSON.parse(text); } catch { throw new Error('Die Datei ist keine gültige Sicherung.'); }
-  if (!d || d.app !== 'dart-zaehler' || !Array.isArray(d.profiles) || !Array.isArray(d.history)) throw new Error('Das ist keine Sicherung des Dart-Zählers.');
+  if (!d || d.app !== 'dart-zaehler' || !Array.isArray(d.profiles) || !Array.isArray(d.history)) throw new Error('Das ist keine Sicherung von Tops.');
   S.profiles = d.profiles.filter(p => p && p.id && p.name);
   S.history = d.history.filter(e => e && Array.isArray(e.sides));
   if (d.cam && typeof d.cam === 'object') Object.assign(S.cam, d.cam);
