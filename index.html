@@ -29,7 +29,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="barlow-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 
@@ -40,6 +40,9 @@
   <div class="title" id="title">Tops</div>
   <button type="button" class="icon" id="logBtn" aria-label="Verlauf der Aufnahmen" hidden>
     <svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>
+  </button>
+  <button type="button" class="icon" id="tvBtn" aria-label="TV-Ansicht" aria-pressed="false" hidden>
+    <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
   </button>
   <button type="button" class="icon" id="camBtn" aria-label="Kamera">
     <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
@@ -139,6 +142,6 @@
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>

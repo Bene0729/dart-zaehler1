@@ -8,13 +8,13 @@ export const fmt = (v, d = 1) => (v == null || !isFinite(v) ? '–' : v.toFixed(
 export const KEY = 'dartzaehler.v1';
 export const HKEY = 'dartzaehler.hist';
 export const MAX_PLAYERS = 6;
-export const APP_VERSION = '5';
+export const APP_VERSION = '7';
 
 export const S = {
   setup: {
     kind: 'game', mode: '501', out: 'double', legs: 1, sets: 1, teams: false,
     lineup: [], tLineup: [], tFormat: 'ko', third: true, draw: true,
-    me: null, botLevel: 3, botFirst: 'me', train: 'atc', voice: true, last: null,
+    me: null, botLevel: 3, botFirst: 'me', train: 'atc', voice: true, last: null, tv: false, tvKeys: true, tvHint: false,
     audio: { lang: 'de', voice: '', rate: 1, pitch: 1, darts: true, rest: true, way: false, sounds: true, fx: true }
   },
   profiles: [],
@@ -71,7 +71,8 @@ export function dialog(html, handlers = {}, cls = '') {
     if (d.hidden) app.afterDialog?.();
   };
   d.onclick = e => { if (e.target === d && cls.includes('sheet')) { d.hidden = true; app.afterDialog?.(); } };
-  box.querySelector('input, button')?.focus();
+  box.scrollTop = 0;
+  box.querySelector('input, button')?.focus({ preventScroll: true });
 }
 export const closeDialog = () => { $('#dlg').hidden = true; };
 

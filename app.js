@@ -1,16 +1,16 @@
 // Tops (Dart-Zähler): Navigation, Startmenü, Spiel einrichten und Start der App
-import { $, $$, esc, clamp, S, ui, app, save, saveHistory, toast, ask, askName, keepAwake, ICON, profile, snapshot, KEY, HKEY, MAX_PLAYERS, APP_VERSION } from './core.js?v=5';
-import { unlock } from './fx.js?v=5';
-import { LOGO_MARK } from './logo.js?v=5';
-import { boardSVG } from './board.js?v=5';
-import * as G from './game.js?v=5';
-import * as Bot from './bot.js?v=5';
-import * as T from './tour.js?v=5';
-import { newProfile, initials, trainBest, record } from './stats.js?v=5';
-import { initCam, camOn, camReady } from './cam.js?v=5';
-import { initGame } from './play.js?v=5';
-import { initTour } from './tourui.js?v=5';
-import { initStats, renderStats, initSettings, renderSettings } from './statsui.js?v=5';
+import { $, $$, esc, clamp, S, ui, app, save, saveHistory, toast, ask, askName, keepAwake, ICON, profile, snapshot, KEY, HKEY, MAX_PLAYERS, APP_VERSION } from './core.js?v=7';
+import { unlock } from './fx.js?v=7';
+import { LOGO_MARK } from './logo.js?v=7';
+import { boardSVG } from './board.js?v=7';
+import * as G from './game.js?v=7';
+import * as Bot from './bot.js?v=7';
+import * as T from './tour.js?v=7';
+import { newProfile, initials, trainBest, record } from './stats.js?v=7';
+import { initCam, camOn, camReady } from './cam.js?v=7';
+import { initGame } from './play.js?v=7';
+import { initTour } from './tourui.js?v=7';
+import { initStats, renderStats, initSettings, renderSettings } from './statsui.js?v=7';
 
 const VIEWS = ['home', 'setup', 'game', 'tour', 'stats', 'settings'];
 const TABS = ['home', 'stats', 'settings'];
@@ -44,8 +44,8 @@ function show(v) {
   document.body.classList.toggle('v-game', v === 'game');
   for (const b of $$('#tabs [data-tab]')) b.setAttribute('aria-current', b.dataset.tab === v ? 'page' : 'false');
   $('#backBtn').hidden = tab;
-  $('#undoBtn').hidden = $('#logBtn').hidden = v !== 'game';
-  if (v !== 'game') app.stopBot?.();
+  $('#undoBtn').hidden = $('#logBtn').hidden = $('#tvBtn').hidden = v !== 'game';
+  if (v !== 'game') { app.stopBot?.(); document.body.classList.remove('tv', 'tv-nokeys'); }
   $('#dlg').hidden = true;
   window.scrollTo(0, 0);
   RENDER[v]();
@@ -67,9 +67,10 @@ function updateTitle() {
     const parts = [G.modeName(g.cfg.mode)];
     if (g.tour && S.tour) parts.unshift(T.matchName(S.tour, g.tour));
     else if (G.isX01(g) && (g.cfg.out !== 'double' || (g.cfg.legs < 2 && g.cfg.sets < 2))) parts.push(G.OUT[g.cfg.out].name);
-    if (g.cfg.sets > 1) parts.push(`Set ${g.set} · Leg ${g.leg}`);
+    if (g.cfg.sets > 1) parts.push(`Set ${g.set} · Leg ${G.legNo(g)}`);
     else if (g.cfg.legs > 1) parts.push(`Leg ${g.leg}`);
     t = parts.join(' · ');
+    if (S.setup.tv) { $('#title').innerHTML = `<span class="brand">${LOGO_MARK}<b>${esc(t)}</b></span>`; return; }
   }
   $('#title').textContent = t;
 }
@@ -309,7 +310,7 @@ function renderSetup() {
   if (k === 'train') {
     if (!TRAIN_MODES.includes(s.train)) s.train = 'atc';
     html += modeCard(k) + outCard(s.train) + meCard('Spieler');
-    const best = s.me && trainBest(S, s.me, s.train);
+    const best = s.me && trainBest(S, s.me, s.train, s.out);
     if (best != null) html += `<p class="best-line">${ICON.trophy}Bestwert: <b>${s.train === 'atc' ? `${best} Darts` : `${best} von ${G.CO_ROUNDS}`}</b></p>`;
   } else {
     if (!KIND_MODES[k].includes(s.mode)) s.mode = '501';
@@ -390,7 +391,7 @@ function migrate(d) {
   const s = S.setup, ds = d.setup || {};
   for (const k of ['mode', 'out', 'tFormat', 'botFirst', 'train']) if (typeof ds[k] === 'string') s[k] = ds[k];
   for (const k of ['legs', 'sets', 'botLevel']) if (Number.isFinite(+ds[k]) && ds[k] != null) s[k] = Math.round(+ds[k]);
-  for (const k of ['teams', 'third', 'draw', 'voice']) if (typeof ds[k] === 'boolean') s[k] = ds[k];
+  for (const k of ['teams', 'third', 'draw', 'voice', 'tv', 'tvKeys', 'tvHint']) if (typeof ds[k] === 'boolean') s[k] = ds[k];
   const da = ds.audio && typeof ds.audio === 'object' ? ds.audio : {}, a = s.audio;
   if (da.lang === 'de' || da.lang === 'en') a.lang = da.lang;
   if (typeof da.voice === 'string') a.voice = da.voice.slice(0, 300);
@@ -452,6 +453,8 @@ function boot(data) {
   document.addEventListener('pointerdown', unlock, { capture: true, passive: true });
   show(S.view);
   if (S.view === 'game' && S.game?.over) app.showResult(true);
+  // Vom Home-Bildschirm gestartet: Speicher dauerhaft behalten
+  if (navigator.standalone) navigator.storage?.persist?.().catch(() => { /* nicht unterstützt */ });
   initOffline();
 }
 

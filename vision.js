@@ -1,7 +1,7 @@
 // Kamera-Erkennung: vergleicht jedes Bild mit einem Referenzbild des Boards.
 // Sobald nach einer Bewegung wieder Ruhe herrscht, wird die Veränderung
 // ausgewertet: kleine Veränderung = neuer Dart, große = Hand/Person (Darts ziehen).
-import { scoreAt, R } from './board.js?v=5';
+import { scoreAt, R } from './board.js?v=7';
 
 // Kalibrierpunkte: äußerer Rand des Doppelrings in der Mitte von 20, 6, 3 und 11
 export const CAL_BOARD = [{ x: 0, y: -R.dOut }, { x: R.dOut, y: 0 }, { x: 0, y: R.dOut }, { x: -R.dOut, y: 0 }];
@@ -65,6 +65,7 @@ const MASK_R = R.edge * 1.22;
 const BIG_MOTION = 0.04;  // Anteil der Boardfläche: ab hier Hand/Person im Bild
 const BIG_CHANGE = 0.05;
 const MIN_CHANGE = 0.0004;
+const TOUCH_MS = 1200;    // so lange nach dem Antippen des Handys gilt Bewegung als Wackeln
 
 export class Detector {
   constructor(video) {
@@ -77,6 +78,7 @@ export class Detector {
     this.noise = 0.0002; this.sigma = 3; this.hist = []; this.accN = 0;
     this.handlers = {};
     this.timer = 0;
+    this.touchT = -Infinity; this.dartCf = 0;
   }
 
   on(ev, fn) { (this.handlers[ev] ||= []).push(fn); return this; }
@@ -85,7 +87,9 @@ export class Detector {
 
   setCal(pts) { this.cal = pts ? pts.map(p => ({ x: p.x, y: p.y })) : null; this.geo = null; if (this.state !== 'off') this.relearn(); }
   setOpts(o) { Object.assign(this.opts, o); }
-  relearn() { this.state = 'learn'; this.accN = 0; this.ref = null; this.hist = []; this.status('learn'); }
+  relearn() { this.state = 'learn'; this.accN = 0; this.ref = null; this.hist = []; this.dartCf = 0; this.status('learn'); }
+  // Das Handy wurde angetippt: das Wackeln danach ist keine Hand am Board
+  touched(now = performance.now()) { this.touchT = now; }
   pause(p) { this.paused = p; if (!p && this.state !== 'off') this.relearn(); else this.status(p ? 'paused' : this.st); }
 
   start() {
@@ -222,13 +226,14 @@ export class Detector {
         this.sigma = Math.min(12, med(1) / Math.SQRT2);
         this.noise = Math.min(0.01, med(0));
       }
-      if (this.accN >= 5) { this.setRef(this.avg(g)); this.state = 'watch'; this.status(this.tipCal ? 'tipcal' : 'ready'); }
+      if (this.accN >= 5) { this.setRef(this.avg(g)); this.base = this.ref.slice(); this.state = 'watch'; this.status(this.tipCal ? 'tipcal' : 'ready'); }
       return;
     }
+    if (this.paused) { this.state = 'watch'; this.accN = 0; return; }
+    const moving = mf > Math.max(0.0008, this.noise * 6), free = moving && now - this.touchT > TOUCH_MS;
     if (this.state === 'watch') {
-      if (this.paused) return;
-      if (mf > Math.max(0.0008, this.noise * 6)) {
-        this.state = 'settle'; this.maxM = mf; this.accN = 0;
+      if (moving) {
+        this.state = 'settle'; this.maxM = mf; this.free = free; this.accN = 0;
         this.status(mf > BIG_MOTION ? 'busy' : 'motion');
       } else if (this.ref) {
         // Referenz langsam nachführen (Lichtänderungen)
@@ -241,6 +246,7 @@ export class Detector {
     }
     if (this.state === 'settle') {
       this.maxM = Math.max(this.maxM, mf);
+      if (free) this.free = true;
       if (this.maxM > BIG_MOTION && this.st !== 'busy') this.status('busy');
       if (this.accN >= 4) this.analyze(this.avg(g), g);
     }
@@ -279,11 +285,27 @@ export class Detector {
       if (cf > BIG_CHANGE || cf < MIN_CHANGE) { this.status('tipcal'); return; }
     } else {
       this.setRef(cur);
-      if (this.maxM > BIG_MOTION || cf > BIG_CHANGE) { this.emit('big', { cf, mm: this.maxM }); this.status('ready'); return; }
+      // Große Bewegung heißt nur dann „Darts gezogen“, wenn sich am Board auch etwas geändert hat.
+      // Läuft jemand vorbei oder wackelt das Handy beim Antippen, geht die Aufnahme weiter.
+      const pulled = Math.min(0.003, Math.max(MIN_CHANGE, this.dartCf ? this.dartCf * 0.4 : 0.001));
+      if (this.maxM > BIG_MOTION || cf > BIG_CHANGE) {
+        const big = this.free && (cf > BIG_CHANGE || cf >= pulled);
+        if (big) { this.dartCf = 0; this.base = this.ref.slice(); }
+        this.emit(big ? 'big' : 'none', { cf, mm: this.maxM });
+        this.status('ready');
+        return;
+      }
       if (cf < MIN_CHANGE) { this.emit('none', { cf }); this.status('ready'); return; }
     }
     const blob = this.blob(g, { x0: bx0, y0: by0, x1: bx1, y1: by1 });
     if (!blob || blob.n < Math.max(15, MIN_CHANGE * n * 0.6)) { this.emit('none', { cf }); this.status(this.tipCal ? 'tipcal' : 'ready'); return; }
+    // Beim Antippen leicht verrutscht: viele verstreute Kanten statt eines zusammenhängenden Darts
+    if (!this.tipCal && !this.free && blob.n < cnt * 0.5) { this.emit('none', { cf }); this.status('ready'); return; }
+    // Sieht die Stelle wieder aus wie das leere Board, ist kein Dart dazugekommen, sondern einer herausgefallen
+    if (!this.tipCal && this.dartCf) {
+      const back = this.backToBase(cur, g, T);
+      if (back.same > 0.6) { this.emit('fell', { cf, empty: back.rest < MIN_CHANGE * 1.5 }); this.status('ready'); return; }
+    }
     const tip = this.tip(g, blob);
     if (this.tipCal) {
       // Spitzenlänge suchen, bei der die Spitze genau im Bullseye landet
@@ -305,8 +327,26 @@ export class Detector {
     const s = scoreAt(b.x, b.y);
     const c = g.crop, nx = x => (c.x0 + x / c.sc) / c.vw, ny = y => (c.y0 + y / c.sc) / c.vh;
     const hit = { x: b.x, y: b.y, s, ix: nx(tip.x), iy: ny(tip.y), box: [nx(blob.x0), ny(blob.y0), nx(blob.x1), ny(blob.y1)], cf };
+    this.dartCf = this.dartCf ? Math.min(this.dartCf, cf) : cf;
     this.emit('dart', hit);
     this.status('hit', { hit: s });
+  }
+
+  // Vergleich mit dem leeren Board: same = Anteil der geänderten Punkte, die jetzt wieder leer sind,
+  // rest = Anteil des Boards, der noch anders aussieht
+  backToBase(cur, g, T) {
+    const { mask, bin } = g, base = this.base, n = mask.length;
+    if (!base || base.length !== cur.length) return { same: 0, rest: 1 };
+    let sc = 0, sb = 0;
+    for (let j = 0; j < cur.length; j += 9) { sc += cur[j] + cur[j + 1] + cur[j + 2]; sb += base[j] + base[j + 1] + base[j + 2]; }
+    const gain = Math.min(1.5, Math.max(0.67, sb / Math.max(1, sc)));
+    let changed = 0, same = 0, rest = 0;
+    for (let k = 0, j = 0; k < n; k++, j += 3) {
+      const off = Math.max(Math.abs(cur[j] * gain - base[j]), Math.abs(cur[j + 1] * gain - base[j + 1]), Math.abs(cur[j + 2] * gain - base[j + 2])) > T;
+      if (off) rest++;
+      if (bin[mask[k]]) { changed++; if (!off) same++; }
+    }
+    return { same: same / Math.max(1, changed), rest: rest / n };
   }
 
   // Nächster Dart (von Hand ins Bullseye gesteckt) misst die sichtbare Spitzenlänge

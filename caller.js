@@ -1,7 +1,7 @@
 // Ansagen wie beim Turnier-Caller, auf Deutsch oder Englisch, mit etwas Abwechslung
-import { S, say } from './core.js?v=5';
-import { spoken } from './board.js?v=5';
-import * as G from './game.js?v=5';
+import { S, say } from './core.js?v=7';
+import { spoken } from './board.js?v=7';
+import * as G from './game.js?v=7';
 
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const en = () => S.setup.audio.lang === 'en';
@@ -85,7 +85,7 @@ export function callNext(g, before) {
   };
   if (m === 'co') { say(`Checkout ${p.score}.${way(p.score)}`); return; }
   if (g.set !== before.set) { say(line(['Set {s}. {n} beginnt.'], ['Set {s}. {n} to throw first. Game on!'], { s: g.set, n: th.name })); return; }
-  if (g.leg !== before.leg) { say(line(['Leg {l}. {n} beginnt.', 'Nächstes Leg. {n} fängt an.'], ['Leg {l}. {n} to throw first. Game on!'], { l: g.leg, n: th.name })); return; }
+  if (g.leg !== before.leg) { say(line(['Leg {l}. {n} beginnt.', 'Nächstes Leg. {n} fängt an.'], ['Leg {l}. {n} to throw first. Game on!'], { l: G.legNo(g), n: th.name })); return; }
   if (m === 'shanghai' && g.round !== before.round) {
     say(g.round > G.SHANGHAI_ROUNDS
       ? line(['Verlängerung! Runde {r}. {n}'], ['Extra round {r}! {n} to throw.'], { r: g.round, n: th.name })

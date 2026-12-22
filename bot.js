@@ -1,7 +1,7 @@
 // Computer-Gegner: zielt wie ein Spieler (T20, Checkout-Weg, Cricket-Taktik)
 // und streut seine Würfe mit einer Normalverteilung, je nach Stärke mehr oder weniger.
-import { scoreAt, ORDER, value } from './board.js?v=5';
-import * as G from './game.js?v=5';
+import { scoreAt, ORDER, value } from './board.js?v=7';
+import * as G from './game.js?v=7';
 
 // s = Streuung in mm (seitlich), höher heißt ungenauer. avg = ungefährer 3-Dart-Average bei 501.
 export const LEVELS = [

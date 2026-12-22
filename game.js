@@ -1,5 +1,5 @@
 // Spielregeln: X01 (501/301), Cricket, Cut-Throat, Killer, Shanghai, Teams, Sets und Training.
-import { value, label } from './board.js?v=5';
+import { value, label } from './board.js?v=7';
 
 export const CRICKET = [20, 19, 18, 17, 16, 15, 25];
 export const ATC = [...Array.from({ length: 20 }, (_, i) => i + 1), 25];
@@ -235,6 +235,9 @@ function turnStats(g, p, th, used) {
   return total;
 }
 
+// Leg-Nummer für die Anzeige: bei Sets zählt jedes Set wieder ab 1
+export const legNo = g => (g.cfg.sets > 1 ? (g.over ? 0 : 1) + g.players.reduce((a, p) => a + p.legs, 0) : g.leg);
+
 // Schließt die Aufnahme ab (fehlende Darts zählen als daneben) und wechselt den Spieler.
 export function nextTurn(g) {
   if (g.over) return;
@@ -285,9 +288,10 @@ function legWon(g, wi) {
     } else over = true;
   }
   if (over) { g.over = true; g.winner = wi; g.cur = wi; return; }
-  if (setDone) { for (const q of g.players) q.legs = 0; g.set++; }
   g.leg++;
-  g.starter = (g.starter + 1) % g.players.length;
+  // Anwurf: wechselt von Leg zu Leg, und jedes neue Set beginnt der Nächste in der Reihe
+  if (setDone) { for (const q of g.players) q.legs = 0; g.set++; g.starter = (g.set - 1) % g.players.length; }
+  else g.starter = (g.starter + 1) % g.players.length;
   startLeg(g);
 }
 

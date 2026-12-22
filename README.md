@@ -76,6 +76,18 @@ Unter **Einstellungen › Ansage und Effekte**:
 - **Töne** und **Animationen** lassen sich getrennt ausschalten. Ist das iPhone auf lautlos, bleiben die Töne stumm.
   Ist auf dem Gerät „Bewegung reduzieren“ eingestellt, gibt es keine Konfetti und keine bewegten Zahlen.
 
+## TV-Ansicht
+
+Im Spiel schaltet das Bildschirm-Symbol oben die TV-Ansicht ein: alle Spieler groß untereinander,
+darunter die aktuelle Aufnahme mit Checkout-Weg. Gedacht für den Fernseher oder zum Ablesen vom Abwurf.
+
+- Auf den Fernseher: Kontrollzentrum › Bildschirmsynchronisierung › Apple TV oder AirPlay-Fernseher wählen.
+  Ohne AirPlay geht es mit einem Adapter (USB-C bzw. Lightning auf HDMI).
+- Am besten das Handy quer halten, dann nutzt das Bild die Breite des Fernsehers.
+- Mit Kamera-Erkennung lässt sich die Tastatur über das Tastatur-Symbol ausblenden.
+  Hat die Kamera einen Dart verpasst, auf das leere Feld tippen und den Dart eingeben.
+- Die Einstellung bleibt gespeichert, bis man sie wieder ausschaltet.
+
 ## Offline
 
 Beim ersten Öffnen legt die App alle Dateien auf dem Handy ab (Service Worker). Danach startet sie auch
@@ -123,6 +135,10 @@ Unter **Feineinstellungen** gibt es Empfindlichkeit, Spitzenlänge, Schatten und
 
 Während des Spiels:
 - Nach jedem Dart erscheint der Wert automatisch (grüner Punkt = von der Kamera erkannt).
+- Läuft jemand am Board vorbei oder wackelt das Handy beim Antippen, geht die Aufnahme einfach weiter.
+  Weitergeschaltet wird erst, wenn wirklich Darts gezogen wurden.
+- Fällt ein Dart heraus, meldet die App das. Dann den Dart oben antippen und 0 eingeben.
+- Steckt ein Dart fast ganz hinter einem anderen, kann die Kamera ihn übersehen. Dann einfach eintippen.
 - Nach drei Darts die Darts ziehen. Sobald die Hand weg ist, ist der nächste Spieler dran.
 - Falsch erkannt? Den Dart antippen und den richtigen Wert eintippen. Nicht erkannt (abgeprallt,
   neben dem Board)? Beim Ziehen zählen fehlende Darts automatisch als 0, oder per Tastatur eingeben.

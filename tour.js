@@ -1,6 +1,6 @@
 // Turnier: K.-o.-System, Gruppenphase mit anschließender K.-o.-Runde oder Liga (Jeder gegen Jeden),
 // optional mit Spiel um Platz 3.
-import { asPlayer } from './game.js?v=5';
+import { asPlayer } from './game.js?v=7';
 
 export const MAX_TOUR = 16;
 export const FORMATS = {

@@ -1,11 +1,11 @@
 // Statistik pro Spieler (mit Verlaufsgrafik) und Einstellungen mit Datensicherung
-import { $, esc, fmt, S, ui, app, save, saveHistory, toast, ask, askName, ICON, profile, APP_VERSION, speechOk, voicesFor, pickVoice, voiceId, onVoices, hush } from './core.js?v=5';
-import { sample, callVoiceOn } from './caller.js?v=5';
-import { sound, banner, confetti, unlock } from './fx.js?v=5';
-import * as G from './game.js?v=5';
-import * as Bot from './bot.js?v=5';
-import { profileStats, initials, newProfile, backup, restoreBackup } from './stats.js?v=5';
-import { camText, camOn } from './cam.js?v=5';
+import { $, esc, fmt, S, ui, app, save, saveHistory, toast, ask, askName, ICON, profile, APP_VERSION, speechOk, voicesFor, pickVoice, voiceId, onVoices, hush } from './core.js?v=7';
+import { sample, callVoiceOn } from './caller.js?v=7';
+import { sound, banner, confetti, unlock } from './fx.js?v=7';
+import * as G from './game.js?v=7';
+import * as Bot from './bot.js?v=7';
+import { profileStats, initials, newProfile, backup, restoreBackup } from './stats.js?v=7';
+import { camText, camOn } from './cam.js?v=7';
 
 const LINE = '#3fb377';      // auf der Kartenfläche geprüfte Linienfarbe
 const SURFACE = '#191b18';
@@ -266,6 +266,7 @@ export function renderSettings() {
       ${plist ? `<ul class="plist2">${plist}</ul>` : '<p class="fine">Noch keine Spieler angelegt.</p>'}</section>
     <section class="card"><h3>Daten</h3>
       <p class="fine">Alles bleibt nur auf diesem Gerät. Mit einer Sicherung nimmst du Spieler und Statistik auf ein anderes Handy mit oder bewahrst sie auf.</p>
+      ${navigator.standalone === false ? '<p class="fine warn">Du nutzt die App gerade in Safari. Safari darf gespeicherte Daten löschen, wenn du die Seite länger nicht öffnest. Sicherer ist: Teilen › Zum Home-Bildschirm, und ab und zu eine Sicherung.</p>' : ''}
       <div class="btn-row"><button type="button" class="ghost" data-s="backup">Sicherung speichern</button><button type="button" class="ghost" data-s="restore">Sicherung laden</button></div>
       <input type="file" id="restoreFile" accept="application/json,.json" hidden>
       <button type="button" class="ghost wide danger" data-s="clear" ${S.history.length ? '' : 'disabled'}>Statistik löschen (${S.history.length} Spiele)</button></section>
@@ -277,6 +278,6 @@ export function renderSettings() {
         <li>Keine Tracker und keine Schriften oder Dienste von Dritten.</li>
         <li>Die Seite liefert GitHub Pages aus. Dabei sieht GitHub wie bei jeder Website deine IP-Adresse.</li>
       </ul>
-      <p class="fine offline-state">${offlineText()}</p>
+      <p class="fine${navigator.serviceWorker?.controller ? ' offline-state' : ''}">${offlineText()}</p>
       ${ui.update ? '<button type="button" class="primary wide" data-s="reload">Neue Version laden</button>' : ''}</section>`;
 }

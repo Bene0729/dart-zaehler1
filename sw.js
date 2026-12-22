@@ -1,6 +1,6 @@
 // Offline-Modus: legt alle Dateien der App auf dem Gerät ab.
 // Bei einer neuen Version hier VERSION erhöhen (und überall ?v=… anpassen).
-const VERSION = '5';
+const VERSION = '7';
 const CACHE = 'dart-zaehler-v' + VERSION;
 const V = '?v=' + VERSION;
 const FILES = [

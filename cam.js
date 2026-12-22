@@ -1,7 +1,7 @@
 // Kamera: Bild, Einrichtungs-Assistent, Kalibrierpunkte, Lupe und Weitergabe erkannter Darts
-import { $, esc, clamp, S, ui, app, save, dialog, say, keepAwake, toast } from './core.js?v=5';
-import { label, spoken, R, ORDER } from './board.js?v=5';
-import { Detector, CAL_DEFAULT, CAL_NAMES, CAL_BOARD, solveH, mapH } from './vision.js?v=5';
+import { $, esc, clamp, S, ui, app, save, dialog, say, keepAwake, toast } from './core.js?v=7';
+import { label, spoken, R, ORDER } from './board.js?v=7';
+import { Detector, CAL_DEFAULT, CAL_NAMES, CAL_BOARD, solveH, mapH } from './vision.js?v=7';
 
 const inFrame = (() => { try { return window.top !== window.self; } catch { return true; } })();
 const video = $('#vid');
@@ -34,14 +34,14 @@ export function camText() {
 
 export function initCam() {
   applyCamOpts();
-  det.on('status', onStatus).on('dart', onDart).on('big', onBig).on('tipcal', onTipCal).on('frame', drawOverlay);
+  det.on('status', onStatus).on('dart', onDart).on('big', onBig).on('fell', onFell).on('tipcal', onTipCal).on('frame', drawOverlay);
   $('#camBtn').onclick = async () => {
     if (!ui.stream) {
       if (await startCam()) { if (!S.cam.cal) openCamSetup(0); else { layoutCam(); toast('Kamera läuft'); } }
     } else openCamSetup();
   };
   $('#setupCamBtn').onclick = () => openCamSetup();
-  $('#pauseBtn').onclick = () => { det.pause(!det.paused); onStatus({ s: det.paused ? 'paused' : det.st }); };
+  $('#pauseBtn').onclick = () => { turned = false; det.pause(!det.paused); onStatus({ s: det.paused ? 'paused' : det.st }); };
   $('#camDone').onclick = closeCamSetup;
   $('#camPrev').onclick = () => setStep(ui.step - 1);
   $('#camNext').onclick = () => (ui.step >= STEPS.length - 1 ? closeCamSetup() : setStep(ui.step + 1));
@@ -64,6 +64,9 @@ export function initCam() {
   video.addEventListener('resize', checkAspect);
   video.addEventListener('pause', () => { if (ui.stream) video.play().catch(() => {}); });
   window.addEventListener('resize', () => drawOverlay());
+  document.addEventListener('pointerdown', () => { if (ui.stream) det.touched(); }, { capture: true, passive: true });
+  // Zurück aus dem Hintergrund: Licht und Bild können anders sein, also neu einlernen statt weiterschalten
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ui.stream && !det.paused) det.relearn(); });
 
   ov.addEventListener('pointerdown', e => {
     if (ui.camMode !== 'full') { openCamSetup(); return; }
@@ -92,8 +95,14 @@ function applyCamOpts() {
   $('#shadow').checked = c.shadow;
 }
 
-export async function startCam() {
-  if (ui.stream) return true;
+let starting = null;
+export function startCam() {
+  if (ui.stream) return Promise.resolve(true);
+  // doppeltes Tippen darf die Kamera nicht zweimal öffnen
+  return (starting ||= openStream().finally(() => { starting = null; }));
+}
+
+async function openStream() {
   if (!navigator.mediaDevices?.getUserMedia) { camError('nosupport'); return false; }
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -101,9 +110,10 @@ export async function startCam() {
       video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }
     });
     ui.stream = stream;
+    if (ui.camMode === 'off') ui.camMode = 'auto';   // sonst fehlen Gitter und Treffer im kleinen Bild
     video.srcObject = stream;
     await video.play().catch(() => {});
-    stream.getVideoTracks()[0]?.addEventListener('ended', stopCam);
+    stream.getVideoTracks()[0]?.addEventListener('ended', () => { if (ui.stream === stream) { stopCam(); toast('Kamera wurde beendet', 'Starten', () => startCam()); } });
     det.setCal(S.cam.cal);
     det.start();
     if (!S.cam.cal) onStatus({ s: 'nocal' });
@@ -177,13 +187,19 @@ export function layoutCam() {
   if (m !== 'off') requestAnimationFrame(() => drawOverlay());
 }
 
+let turned = false;   // wegen gedrehtem Bild angehalten
 function checkAspect() {
   const a = video.videoWidth / video.videoHeight;
-  if (S.cam.cal && S.cam.aspect && Math.abs(a - S.cam.aspect) > 0.05) {
-    det.pause(true);
+  if (!S.cam.cal || !S.cam.aspect || !a) return;
+  if (Math.abs(a - S.cam.aspect) > 0.05) {
+    if (!det.paused) { turned = true; det.pause(true); }
     $('#camStatus').textContent = 'Kamerabild hat sich gedreht – bitte neu einrichten';
     $('#camStatus').className = 'cam-status wait';
     toast('Kamerabild hat sich gedreht – bitte die vier Punkte neu setzen', 'Einrichten', () => openCamSetup(1));
+  } else if (turned) {
+    // wieder in der richtigen Lage: von selbst weiter
+    turned = false;
+    if (det.paused) { det.pause(false); toast('Kamera läuft weiter'); }
   }
 }
 
@@ -215,6 +231,10 @@ function onBig() {
   drawOverlay();
   if (ui.camMode === 'full') { $('#hitOut').textContent = ''; return; }
   app.onCamBig?.();
+}
+
+function onFell(e) {
+  if (ui.camMode !== 'full') app.onCamFell?.(e);
 }
 
 function onTipCal(e) {
@@ -305,6 +325,7 @@ function endDrag() {
   S.cam.cal = S.cam.cal.map(p => ({ ...p }));
   S.cam.aspect = video.videoWidth / video.videoHeight || 0;
   det.setCal(S.cam.cal);
+  turned = false;
   if (det.paused) det.pause(false);
   ui.hits = [];
   save(); drawOverlay(); app.camChanged?.();

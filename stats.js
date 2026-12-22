@@ -1,5 +1,5 @@
 // Spielerprofile, Spielverlauf, Auswertung pro Spieler und Datensicherung
-import { MODES } from './game.js?v=5';
+import { MODES } from './game.js?v=7';
 
 export const COLORS = ['#c8261f', '#1d9c57', '#2f7fd8', '#e2b33c', '#9b59d0', '#e0712c', '#18a5a7', '#d6488f'];
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -88,10 +88,11 @@ export function profileStats(S, pid, botName = l => `Computer ${l}`) {
 }
 
 // Bestwert im Training (für die Anzeige beim Einrichten)
-export function trainBest(S, pid, mode) {
+export function trainBest(S, pid, mode, out) {
   let best = null;
   for (const e of S.history) {
     if (e.mode !== mode || e.sides[0].members[0].pid !== pid) continue;
+    if (mode === 'co' && out && e.out !== out) continue;   // Single Out ist leichter, also getrennt werten
     const v = mode === 'atc' ? e.sides[0].members[0].st.darts : e.co?.hits;
     if (v == null) continue;
     if (best == null || (mode === 'atc' ? v < best : v > best)) best = v;
@@ -107,8 +108,9 @@ export function restoreBackup(S, text) {
   let d;
   try { d = JSON.parse(text); } catch { throw new Error('Die Datei ist keine gültige Sicherung.'); }
   if (!d || d.app !== 'dart-zaehler' || !Array.isArray(d.profiles) || !Array.isArray(d.history)) throw new Error('Das ist keine Sicherung von Tops.');
-  S.profiles = d.profiles.filter(p => p && p.id && p.name);
-  S.history = d.history.filter(e => e && Array.isArray(e.sides));
+  S.profiles = d.profiles.filter(p => p && /^[\w-]{1,40}$/.test(p.id) && p.name)
+    .map((p, i) => ({ id: p.id, name: String(p.name).slice(0, 16), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : COLORS[i % COLORS.length] }));
+  S.history = d.history.filter(e => e && Array.isArray(e.sides) && e.sides.length && e.sides.every(s => s && Array.isArray(s.members) && s.members.length && s.members.every(m => m && m.st)));
   if (d.cam && typeof d.cam === 'object') Object.assign(S.cam, d.cam);
   return { profiles: S.profiles.length, games: S.history.length };
 }

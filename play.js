@@ -1,12 +1,12 @@
 // Spielbildschirm: Anzeige je Spielmodus, Tastatur, Computer-Gegner, Rückgängig und Ergebnis
-import { $, $$, esc, fmt, S, ui, app, save, saveHistory, toast, dialog, hush, ICON, profile } from './core.js?v=5';
-import { boardSVG, label } from './board.js?v=5';
-import * as G from './game.js?v=5';
-import * as Bot from './bot.js?v=5';
-import * as T from './tour.js?v=5';
-import { record, trainBest } from './stats.js?v=5';
-import * as C from './caller.js?v=5';
-import { sound, banner, confetti, shake, countTo, restart } from './fx.js?v=5';
+import { $, $$, esc, fmt, S, ui, app, save, saveHistory, toast, dialog, hush, ICON, profile } from './core.js?v=7';
+import { boardSVG, label } from './board.js?v=7';
+import * as G from './game.js?v=7';
+import * as Bot from './bot.js?v=7';
+import * as T from './tour.js?v=7';
+import { record, trainBest } from './stats.js?v=7';
+import * as C from './caller.js?v=7';
+import { sound, banner, confetti, shake, countTo, restart } from './fx.js?v=7';
 
 const MARK = [
   '',
@@ -25,9 +25,10 @@ function sideColor(g, i) {
 }
 
 export function startGame(cfg, extra = {}) {
+  finishGame();
   S.game = G.newGame(cfg);
   if (extra.tour) S.game.tour = extra.tour;
-  ui.undo = []; ui.edit = -1; ui.mod = 1; ui.hits = []; ui.botHits = []; ui.enter = performance.now() + 500;
+  ui.undo = []; ui.edit = -1; ui.mod = 1; ui.hits = []; ui.botHits = []; ui.peek = false; ui.enter = performance.now() + 500;
   $('#dlg').hidden = true;
   app.show('game');
   C.callStart(S.game);
@@ -38,6 +39,10 @@ export function initGame() {
   $('#game').addEventListener('click', e => {
     const b = e.target.closest('button');
     const g = S.game;
+    if (b?.hasAttribute('data-tvkeys')) {
+      if (ui.peek) ui.peek = false; else { S.setup.tvKeys = !S.setup.tvKeys; save(); }
+      renderGame(); return;
+    }
     if (!b || !g || G.curBot(g)) return;
     if (b.dataset.mod) { const m = +b.dataset.mod; ui.mod = ui.mod === m ? 1 : m; renderKeypad(); return; }
     if (b.dataset.n) { enter({ n: +b.dataset.n, m: ui.mod }); return; }
@@ -45,6 +50,8 @@ export function initGame() {
     if (b.dataset.dart) {
       const i = +b.dataset.dart;
       if (g.over || i > g.turn.darts.length) return;
+      // TV-Ansicht ohne Tastatur: Tippen auf das nächste leere Feld blendet die Tastatur für diese Aufnahme ein
+      if (S.setup.tv && !S.setup.tvKeys && i === g.turn.darts.length) { ui.peek = !ui.peek; renderGame(); return; }
       ui.edit = ui.edit === i || i === g.turn.darts.length ? -1 : i;
       renderGame();
       if (ui.edit >= 0) toast(`Dart ${i + 1}: neuen Wert eintippen`);
@@ -60,7 +67,8 @@ export function initGame() {
   });
   $('#undoBtn').onclick = doUndo;
   $('#logBtn').onclick = showLog;
-  Object.assign(app, { renderGame, startGame, showResult, scheduleBot, stopBot, onCamDart, onCamBig, afterDialog: scheduleBot });
+  $('#tvBtn').onclick = toggleTv;
+  Object.assign(app, { renderGame, startGame, showResult, scheduleBot, stopBot, onCamDart, onCamBig, onCamFell, afterDialog: scheduleBot });
 }
 
 function enter(d) {
@@ -92,7 +100,7 @@ function act(fn, src = 'key') {
   const added = g.turn.darts.length > nd ? g.turn.darts[g.turn.darts.length - 1] : null;
   if (added) ui.pop = g.turn.darts.length - 1;
   save(); renderGame();
-  if (g.cur === cur) countTo($('#active .act-score'), pb, bigNum(g));
+  if (g.cur === cur) countTo($('#game [data-big]'), pb, bigNum(g));
   if (added) {
     sound.hit(added);
     if (src !== 'key') C.callDart(added);
@@ -110,17 +118,17 @@ function act(fn, src = 'key') {
 // Ton und Bild zum Ende einer Aufnahme
 function statusFx(g) {
   const t = g.turn, tot = G.turnTotal(g), m = g.cfg.mode, later = f => setTimeout(f, 140);
-  if (t.status === 'bust') { shake($('#active')); later(() => sound.bust()); return; }
+  if (t.status === 'bust') { shake(turnEl()); later(() => sound.bust()); return; }
   if (t.status === 'done') {
     if (G.isX01(g) && m !== 'co') {
       if (tot === 180) { banner('180', 'gold'); later(() => sound.big()); confetti(false); }
-      else if (tot >= 100) { restart($('#active .sum'), 'pulse'); later(() => sound.ton()); }
+      else if (tot >= 100) { restart($('#game .sum'), 'pulse'); later(() => sound.ton()); }
     } else if (G.isCricket(g) && tot >= 9) { banner('9 MARKS', 'gold'); later(() => sound.big()); }
     return;
   }
   if (t.status !== 'won') return;
   const w = g.players[t.wi >= 0 ? t.wi : g.cur];
-  if (m === 'co') { restart($('#active .sum'), 'pulse'); later(() => sound.leg()); return; }
+  if (m === 'co') { restart($('#game .sum'), 'pulse'); later(() => sound.leg()); return; }
   if (m === 'atc') { banner('GESCHAFFT', 'green'); later(() => sound.win()); confetti(false); return; }
   if (t.sh) { banner('SHANGHAI!', 'gold', w.name); later(() => sound.win()); confetti(true); return; }
   const lv = G.winLevel(g);
@@ -135,12 +143,12 @@ function nextTurn(auto) {
   const before = JSON.stringify(g), leg = g.leg, set = g.set, round = g.round;
   G.nextTurn(g);
   ui.undo.push(before);
-  ui.edit = -1; ui.mod = 1; ui.hits = []; ui.botHits = []; ui.enter = performance.now() + 500;
+  ui.edit = -1; ui.mod = 1; ui.hits = []; ui.botHits = []; ui.peek = false; ui.enter = performance.now() + 500;
   save(); renderGame(); app.drawOverlay?.();
   if (g.over) { showResult(); return; }
   const who = G.thrower(g).name;
   if (g.set !== set) toast(`Set ${g.set}: ${who} beginnt`);
-  else if (g.leg !== leg) toast(`Leg ${g.leg}: ${who} beginnt`);
+  else if (g.leg !== leg) toast(`Leg ${G.legNo(g)}: ${who} beginnt`);
   else if (g.cfg.mode === 'shanghai' && g.round !== round) toast(g.round > G.SHANGHAI_ROUNDS ? `Gleichstand – Verlängerung, Runde ${g.round}` : `Runde ${g.round}: nur die ${g.round} zählt`);
   else if (auto && g.players.length > 1) toast(`Weiter: ${who}`, 'Rückgängig', doUndo);
   C.callNext(g, { round, leg, set });
@@ -248,6 +256,20 @@ export function renderGame() {
   ui.pop = -1;
   const tot = G.turnTotal(g);
   const sum = G.isCricket(g) ? `${tot} M` : g.cfg.mode === 'killer' ? (tot ? `−${tot}` : '') : g.cfg.mode === 'atc' ? `+${tot}` : tot;
+  const tv = !!S.setup.tv;
+  document.body.classList.toggle('tv', tv);
+  document.body.classList.toggle('tv-nokeys', tv && !S.setup.tvKeys && ui.edit < 0 && !ui.peek);
+  $('#tvBtn').classList.toggle('on', tv);
+  $('#tvBtn').setAttribute('aria-pressed', String(tv));
+  if (tv) {
+    const a0 = $('#active');
+    a0.className = 'active'; a0.innerHTML = '';
+    $('#board2').innerHTML = tvView(g, dartsHtml, sum);
+    renderKeypad();
+    $('#undoBtn').disabled = !ui.undo.length;
+    scheduleBot();
+    return;
+  }
   const botBoard = bot ? `<div class="bot-board" aria-hidden="true">${boardSVG({ numbers: false, hitR: 22, hits: ui.botHits.map((h, k) => {
     const r = Math.hypot(h.x, h.y), f = r > 215 ? 215 / r : 1;
     return { x: h.x * f, y: h.y * f, t: k + 1 };
@@ -259,7 +281,7 @@ export function renderGame() {
   a.innerHTML = `<div class="act-top"><span class="act-name">${esc(th.name)}</span><span class="act-info">${infoTxt(g, p)}</span></div>
     ${team ? `<div class="act-sub">Team ${esc(p.name)}</div>` : ''}
     ${bot ? `<div class="bot-tag">${ICON.bot} Computer · ${esc(Bot.LEVELS[th.bot]?.name || '')}${st === 'open' ? ' · wirft …' : ''}</div>` : ''}
-    <div class="act-row"><div class="act-score">${esc(bigValue(g, p))}</div>${bot ? botBoard : `<div class="act-msg">${statusMsg(g, p, t)}</div>`}</div>
+    <div class="act-row"><div class="act-score" data-big>${esc(bigValue(g, p))}</div>${bot ? botBoard : `<div class="act-msg">${statusMsg(g, p, t)}</div>`}</div>
     ${bot ? `<div class="act-msg">${statusMsg(g, p, t)}</div>` : ''}
     <div class="darts">${dartsHtml}<span class="sum" aria-label="Summe">${sum}</span></div>
     ${st !== 'open' && !bot ? `<button type="button" class="primary next-big" data-act="next">${nextLabel(g, t)}</button>` : ''}`;
@@ -267,6 +289,84 @@ export function renderGame() {
   renderKeypad();
   $('#undoBtn').disabled = !ui.undo.length;
   scheduleBot();
+}
+
+// ---- TV-Ansicht ------------------------------------------------------------
+// Großer Spielstand für den Fernseher (Bildschirmsynchronisierung per AirPlay) oder zum Ablesen vom Abwurf
+const turnEl = () => (S.setup.tv ? $('#board2 .tv-turn') : $('#active'));
+
+function toggleTv() {
+  S.setup.tv = !S.setup.tv;
+  save(); renderGame(); app.layoutCam?.();
+  if (S.setup.tv && !S.setup.tvHint) { S.setup.tvHint = true; save(); tvHelp(); }
+  else toast(S.setup.tv ? 'TV-Ansicht an' : 'TV-Ansicht aus');
+}
+
+function tvHelp() {
+  dialog(`<h2>TV-Ansicht</h2>
+    <p>Der Spielstand wird groß angezeigt, gut lesbar für alle im Raum. Am besten das Handy quer halten.</p>
+    <h3 class="dlg-sub">So kommt das Bild auf den Fernseher</h3>
+    <ol class="steps">
+      <li>Kontrollzentrum öffnen (oben rechts nach unten wischen).</li>
+      <li>„Bildschirmsynchronisierung“ tippen.</li>
+      <li>Apple TV oder Fernseher auswählen.</li>
+    </ol>
+    <p class="fine">Das klappt mit Apple TV und vielen neueren Fernsehern mit AirPlay. Ohne AirPlay geht es mit einem Adapter von USB-C bzw. Lightning auf HDMI. Mit Kamera-Erkennung kannst du die Tastatur mit dem Tastatur-Symbol ausblenden. Hat die Kamera einen Dart verpasst, tippst du auf das leere Feld und gibst ihn ein. Das Symbol oben schaltet zurück.</p>
+    <div class="btns one"><button class="primary" data-do="ok">Verstanden</button></div>`);
+}
+
+function stageLine(g) {
+  const m = g.cfg.mode;
+  if (m === 'co') return `Checkout ${Math.min(g.co.n + 1, G.CO_ROUNDS)} / ${G.CO_ROUNDS}`;
+  if (m === 'shanghai') return `Runde ${g.round}${g.round <= G.SHANGHAI_ROUNDS ? ` / ${G.SHANGHAI_ROUNDS}` : ''} · Ziel ${g.round}`;
+  if (m === 'killer') return `${g.players.filter(p => !p.out).length} von ${g.players.length} im Spiel`;
+  return 'Spieler';
+}
+
+function lastTxt(g, i) {
+  const l = g.log.find(x => x.p === i && x.leg === g.leg);
+  return l ? (l.status === 'bust' ? 'Bust' : l.total) : '–';
+}
+
+// Tabelle: eine Zeile je Spieler, die große Zahl in der Mitte
+function tvTable(g) {
+  const m = g.cfg.mode, pre = [], post = [];
+  if (g.cfg.sets > 1) pre.push(['Sets', q => q.sets]);
+  if (g.cfg.legs > 1 || g.cfg.sets > 1) pre.push(['Legs', q => q.legs]);
+  let big;
+  if (m === 'co') { big = ['Rest', q => q.score]; post.push(['Geschafft', () => `${g.co.hits} / ${G.CO_ROUNDS}`]); }
+  else if (G.isX01(g)) { big = ['Rest', q => q.score]; post.push(['Ø', q => fmt(G.average(q.st, g), 1)], ['Zuletzt', (q, i) => lastTxt(g, i), 0, 'opt']); }
+  else if (m === 'killer') { big = ['Zahl', q => `D${q.num}`]; post.push(['Leben', q => hearts(q.lives), 1], ['', q => (q.out ? 'raus' : q.killer ? '<span class="tag">KILLER</span>' : ''), 1]); }
+  else if (m === 'shanghai') { big = ['Punkte', q => q.points]; post.push(['Zuletzt', (q, i) => lastTxt(g, i), 0, 'opt']); }
+  else if (m === 'atc') { big = ['Ziel', q => (G.ATC[q.target] === 25 ? 'Bull' : G.ATC[q.target] ?? '✓')]; post.push(['Darts', q => q.st.darts + g.turn.used]); }
+  else big = ['Punkte', q => q.points];
+  const cell = ([, f, html, opt], q, i, cls) => `<td class="${cls}${opt ? ' opt' : ''}">${html ? f(q, i) : esc(f(q, i))}</td>`;
+  const head = `<tr><th class="mk"></th><th class="nm">${esc(stageLine(g))}</th>${pre.map(c => `<th>${c[0]}</th>`).join('')}<th class="big">${big[0]}</th>${post.map(c => `<th${c[3] ? ' class="opt"' : ''}>${c[0]}</th>`).join('')}</tr>`;
+  const rows = g.players.map((q, i) => {
+    const cur = i === g.cur, bot = q.members.length === 1 && q.members[0].bot;
+    const who = q.members.length > 1 ? `<small>wirft: ${esc(q.members[q.mi].name)}</small>` : '';
+    return `<tr class="${cur ? 'cur' : ''}${q.out ? ' out' : ''}" style="--pc:${sideColor(g, i)}"><td class="mk"></td>
+      <td class="nm"><span><em>${esc(q.name)}</em>${bot ? ICON.bot : ''}</span>${who}</td>${pre.map(c => cell(c, q, i, 'num')).join('')}
+      <td class="big"${cur ? ' data-big' : ''}>${esc(big[1](q, i))}</td>${post.map(c => cell(c, q, i, 'sm')).join('')}</tr>`;
+  }).join('');
+  return `<table class="tv-tab">${head}${rows}</table>`;
+}
+
+function tvView(g, dartsHtml, sum) {
+  const m = g.cfg.mode, t = g.turn, p = g.players[g.cur], th = G.thrower(g), st = t.status, bot = G.curBot(g);
+  const body = G.isCricket(g)
+    ? `<div class="tv-body cric-wrap">${middle(g)}</div>`
+    : `<div class="tv-body" style="--n:${g.players.length}">${tvTable(g)}</div>${m === 'atc' || m === 'co' ? `<div class="tv-strip">${middle(g)}</div>` : ''}`;
+  const msg = statusMsg(g, p, t), keys = !document.body.classList.contains('tv-nokeys');
+  const sub = bot && st === 'open' ? 'Computer wirft …' : msg || (p.members.length > 1 ? `Team ${esc(p.name)}` : 'ist dran');
+  const cls = ['tv-turn', st === 'won' ? 'won' : st === 'bust' ? 'bust' : '', performance.now() < (ui.enter || 0) ? 'enter' : ''].join(' ');
+  const turn = `<div class="${cls}" style="--pc:${sideColor(g, g.cur)}">
+    <div class="tv-who"><b>${esc(th.name)}</b><div class="tv-msg">${sub}</div></div>
+    <div class="darts">${dartsHtml}<span class="sum" aria-label="Summe">${sum}</span></div>
+    <button type="button" class="icon tv-kbd" data-tvkeys aria-pressed="${keys}" aria-label="Tastatur ${keys ? 'ausblenden' : 'einblenden'}"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg></button>
+    ${st !== 'open' && !bot && !keys ? `<button type="button" class="primary next-big" data-act="next">${nextLabel(g, t)}</button>` : ''}
+  </div>`;
+  return `<div class="tv">${body}${turn}</div>`;
 }
 
 function nameOf(g, i) {
@@ -380,6 +480,14 @@ function onCamDart(h) {
   act(() => G.addDart(g, { n: h.s.n, m: h.s.m, cam: 1 }), 'cam');
 }
 
+// Ein Dart steckt nicht mehr, ohne dass jemand am Board war
+function onCamFell(e) {
+  const g = S.game;
+  if (!g || S.view !== 'game' || g.over || G.curBot(g) || !g.turn.darts.length) return;
+  if (e.empty && g.turn.status !== 'open') { nextTurn(true); return; }   // Darts vorsichtig gezogen
+  toast('Dart herausgefallen? Dann den Dart oben antippen und 0 eingeben');
+}
+
 function onCamBig() {
   const g = S.game;
   if (!g || S.view !== 'game' || g.over || G.curBot(g)) return;
@@ -389,7 +497,7 @@ function onCamBig() {
 
 // ---- Ergebnis --------------------------------------------------------------
 function finishGame() {
-  if (record(S, S.game)) saveHistory();
+  if (S.game && record(S, S.game)) saveHistory();
 }
 
 // quiet: beim Neuladen ohne Ansage und Effekte
@@ -412,10 +520,12 @@ export function showResult(quiet = false) {
   const head = `<tr><th>Spieler</th>${legCol ? `<th>${sets ? 'Sets' : 'Legs'}</th>` : ''}${cols.map(c => `<th>${c}</th>`).join('')}</tr>`;
   const rows = g.players.map((q, i) => `<tr class="${i === g.winner ? 'win' : ''}"><td>${esc(q.name)}</td>${legCol ? `<td>${sets ? q.sets : q.legs}</td>` : ''}${cell(q).map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('');
   const sub = `${G.modeName(m)}${x01 ? ' · ' + G.OUT[g.cfg.out].name : ''}${g.tour && S.tour ? ' · ' + T.matchName(S.tour, g.tour) : ''}`;
+  // Nach dem Neuladen gibt es nichts mehr zurückzunehmen
+  const canUndo = ui.undo.length > 0;
   const btns = g.tour && S.tour
-    ? `<div class="btns"><button class="ghost" data-do="undo">Letzten Wurf zurück</button><button class="primary" data-do="tour">Zum Turnier</button></div>`
+    ? `<div class="btns${canUndo ? '' : ' one'}">${canUndo ? '<button class="ghost" data-do="undo">Letzten Wurf zurück</button>' : ''}<button class="primary" data-do="tour">Zum Turnier</button></div>`
     : `<div class="btns"><button class="ghost" data-do="home">Startmenü</button><button class="primary" data-do="again">Revanche</button></div>
-       <button class="ghost wide" data-do="undo" style="margin-top:8px">Letzten Wurf zurücknehmen</button>`;
+       ${canUndo ? '<button class="ghost wide" data-do="undo" style="margin-top:8px">Letzten Wurf zurücknehmen</button>' : ''}`;
   dialog(`<div class="res-head">${ICON.trophy}<div><h2>${esc(w.name)} gewinnt!</h2><p class="fine">${esc(sub)}</p></div></div>
     <div class="scroll"><table class="stats">${head}${rows}</table></div>${btns}`,
   {
@@ -428,7 +538,7 @@ export function showResult(quiet = false) {
 
 function trainResult(g, quiet) {
   const p = g.players[0].members[0], m = g.cfg.mode;
-  const best = p.pid ? trainBest(S, p.pid, m) : null;
+  const best = p.pid ? trainBest(S, p.pid, m, g.cfg.out) : null;
   let big, txt, rec;
   if (m === 'atc') {
     big = `${p.st.darts} Darts`; txt = 'für 1 bis 20 und Bull';
@@ -444,7 +554,7 @@ function trainResult(g, quiet) {
   dialog(`<div class="res-head">${ICON.target}<div><h2>${esc(big)}</h2><p class="fine">${esc(txt)} · ${esc(p.name)}</p></div></div>
     <p class="train-best">${best == null ? 'Dein erster Wert in diesem Training.' : rec ? `Neuer Bestwert! Bisher: ${best}` : `Bestwert: ${best}${m === 'atc' ? ' Darts' : ''}`}</p>
     <div class="btns"><button class="ghost" data-do="home">Startmenü</button><button class="primary" data-do="again">Nochmal</button></div>
-    <button class="ghost wide" data-do="undo" style="margin-top:8px">Letzten Wurf zurücknehmen</button>`,
+    ${ui.undo.length ? '<button class="ghost wide" data-do="undo" style="margin-top:8px">Letzten Wurf zurücknehmen</button>' : ''}`,
   {
     home: () => { finishGame(); S.game = null; app.show('home'); },
     again: () => { finishGame(); startGame({ ...g.cfg }); },
